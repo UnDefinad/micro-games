@@ -1,0 +1,24 @@
+{
+  "id": "2026-11-30-reaction-tap",
+  "title": { "en": "Reaction Tap", "zh": "反應測試" },
+  "description": {
+    "en": "Tap the moment the screen turns green! Too early and you fail. How fast are your reflexes?",
+    "zh": "畫面變綠就立刻點！太早點會失敗。測測你的反應有多快。"
+  },
+  "date": "2026-11-30",
+  "tags": ["reaction", "one-button", "casual"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.svg",
+  "controls": { "en": "Tap the screen or press Space", "zh": "點擊畫面或按空白鍵" },
+  "orientation": "portrait",
+  "scoreLabel": { "en": "Fastest", "zh": "最快反應" },
+  "scoreUnit": "ms",
+  "scoreOrder": "asc",
+  "achievements": [
+    { "id": "first", "name": { "en": "First Try", "zh": "第一次" }, "desc": { "en": "Finish one test", "zh": "完成一次測試" }, "icon": "👆" },
+    { "id": "under-250", "name": { "en": "Quick Hands", "zh": "反應靈敏" }, "desc": { "en": "250 ms or faster", "zh": "250ms 以內" }, "icon": "⚡" },
+    { "id": "under-180", "name": { "en": "Pure Reflex", "zh": "神經反射" }, "desc": { "en": "180 ms or faster", "zh": "180ms 以內" }, "icon": "🧠" }
+  ],
+  "sdk": 1
+}

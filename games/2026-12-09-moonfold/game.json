@@ -1,0 +1,30 @@
+{
+  "id": "2026-12-09-moonfold",
+  "title": { "en": "Moonfold", "zh": "月下羊圈" },
+  "description": {
+    "en": "You are the sheepdog. Sheep run away from you, flock together and graze on their own, so you steer them by where you stand: circle behind, drive them through the gate, and pen them in quick succession for a chain bonus. From night 2, wolves slip out of the forest and go for the stragglers. Bark to scare them off, but it scatters your flock too. Every night is a new field. Lose six sheep and it's over.",
+    "zh": "你是一隻牧羊犬。羊會躲開你、自己成群、自己吃草，你只能靠站的位置來趕牠們：繞到後面、把羊推進柵門，連續入圈還有連趕加成。從第二夜起，狼會從森林溜出來，專挑落單的羊下手。吠叫能把狼嚇跑，但也會把羊群嚇散。每一夜都是新的牧場，走失六隻羊就結束。"
+  },
+  "date": "2026-12-09",
+  "tags": ["action", "strategy", "simulation", "endless"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": {
+    "en": "Drag anywhere to run (virtual stick), quick tap to bark. Keyboard: arrows / WASD to run, Space to bark",
+    "zh": "任意處拖曳奔跑（虛擬搖桿），輕點一下吠叫。鍵盤：方向鍵 / WASD 奔跑，空白鍵吠叫"
+  },
+  "orientation": "portrait",
+  "scoreLabel": { "en": "High score", "zh": "最高分" },
+  "scoreUnit": { "en": "pts", "zh": "分" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "chain", "name": { "en": "Shepherd's Rhythm", "zh": "牧羊節奏" }, "desc": { "en": "Pen 6 sheep in one unbroken chain", "zh": "一次連趕 6 隻羊入圈" }, "icon": "🐑" },
+    { "id": "perfect", "name": { "en": "Not One Astray", "zh": "一隻不少" }, "desc": { "en": "Bring the whole flock home on night 3 or later", "zh": "第 3 夜之後，整群羊一隻不少全部入圈" }, "icon": "🌅" },
+    { "id": "golden", "name": { "en": "Golden Fleece", "zh": "金羊毛" }, "desc": { "en": "Pen the skittish golden lamb", "zh": "把膽小的金色小羊趕進羊圈" }, "icon": "✨" },
+    { "id": "wolfbane", "name": { "en": "Wolfbane", "zh": "驅狼者" }, "desc": { "en": "Scare off 8 wolves in one run", "zh": "一局內嚇跑 8 次狼" }, "icon": "🐺" },
+    { "id": "night7", "name": { "en": "Seventh Moon", "zh": "第七個月夜" }, "desc": { "en": "Survive until night 7", "zh": "撐到第 7 夜" }, "icon": "🌕" }
+  ],
+  "video": "",
+  "sdk": 1
+}

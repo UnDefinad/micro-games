@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Title</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1020; overflow: hidden; touch-action: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<script src="../../sdk/microgame.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// ===== 固定骨架：畫布自動縮放（手機直/橫都能用） =====
+const c = document.getElementById('c'), x = c.getContext('2d');
+let W, H;
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = c.clientWidth; H = c.clientHeight;
+  c.width = W * dpr; c.height = H * dpr;
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+// ===== 雙語文字：所有畫面上的字都放這裡 =====
+const T = {
+  start: { en: 'Tap to start', zh: '點擊開始' },
+  score: { en: 'Score {n}', zh: '分數 {n}' },
+};
+const tr = (k, v = {}) => MicroGame.t(T[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+
+// ===== 和網站溝通（分數 / 成就 / 存檔） =====
+let best = null, got = {};
+MicroGame.ready().then(d => { best = d.best; d.achievements.forEach(id => got[id] = 1); });
+function unlock(id) { if (!got[id]) { got[id] = 1; MicroGame.unlock(id); } }
+
+// ===== 遊戲本體：從這裡開始改 =====
+let state = 'title', score = 0;
+function start() { state = 'play'; score = 0; }
+function gameOver() {
+  state = 'over';
+  MicroGame.score(score);
+  if (best == null || score > best) best = score;
+  unlock('first-clear');
+}
+
+addEventListener('keydown', e => { if (e.key === ' ') state === 'play' ? score++ : start(); });
+c.addEventListener('pointerdown', () => { state === 'play' ? score++ : start(); });
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  // update(dt) ...
+  const f = Math.max(16, Math.min(W, H) * 0.06);
+  x.fillStyle = '#0b1020'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = `bold ${f}px system-ui, sans-serif`;
+  x.fillText(state === 'play' ? tr('score', { n: score }) : tr('start'), W / 2, H / 2);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

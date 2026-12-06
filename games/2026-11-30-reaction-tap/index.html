@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reaction Tap</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; touch-action: manipulation; }
+  #s { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+       font-family: system-ui, sans-serif; color: #fff; cursor: pointer; transition: background .08s; text-align: center; }
+  h1 { font-size: min(9vw, 64px); margin: 0 0 .3em; }
+  p { font-size: min(4vw, 22px); opacity: .85; margin: .2em; }
+  .idle { background: #2a475e; } .wait { background: #c4412f; } .go { background: #4c9a2a; }
+  .result { background: #1b2838; } .early { background: #7a4b1f; }
+</style>
+<script src="../../sdk/microgame.js"></script>
+</head>
+<body>
+<div id="s" class="idle"></div>
+<script>
+const s = document.getElementById('s');
+let state = 'idle', timer = null, goAt = 0, best = null, got = {};
+const T = {
+  title: { en: 'Reaction Tap', zh: '反應測試' },
+  start: { en: 'Tap or press Space to start', zh: '點擊畫面或按空白鍵開始' },
+  best: { en: 'Best {b} ms', zh: '最佳 {b} ms' },
+  wait: { en: 'Wait for green…', zh: '等它變綠…' },
+  early: { en: 'Too early!', zh: '太早了！' },
+  retry: { en: 'Tap to try again', zh: '點一下再試一次' },
+  go: { en: 'TAP!', zh: '點！' },
+  record: { en: '🏆 New record!', zh: '🏆 新紀錄！' },
+  again: { en: 'Tap to go again', zh: '點一下再來一次' },
+};
+const tr = (k, v = {}) => MicroGame.t(T[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+show();
+MicroGame.ready().then(d => { best = d.best; d.achievements.forEach(id => got[id] = 1); show(); });
+
+function unlock(id) { if (!got[id]) { got[id] = 1; MicroGame.unlock(id); } }
+function set(cls, title, sub) { s.className = cls; s.innerHTML = `<h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}`; }
+function show() { if (state === 'idle') set('idle', tr('title'), tr('start') + (best != null ? '<br>' + tr('best', { b: best }) : '')); }
+
+function act() {
+  if (state === 'idle' || state === 'result' || state === 'early') {
+    state = 'wait'; set('wait', tr('wait'), '');
+    timer = setTimeout(() => { state = 'go'; goAt = performance.now(); set('go', tr('go'), ''); }, 1200 + Math.random() * 2300);
+  } else if (state === 'wait') {
+    clearTimeout(timer); state = 'early'; set('early', tr('early'), tr('retry'));
+  } else if (state === 'go') {
+    const ms = Math.round(performance.now() - goAt);
+    state = 'result';
+    MicroGame.score(ms);
+    unlock('first');
+    if (ms <= 250) unlock('under-250');
+    if (ms <= 180) unlock('under-180');
+    const rec = best == null || ms < best;
+    if (rec) best = ms;
+    set('result', `${ms} ms`, (rec ? tr('record') : tr('best', { b: best })) + '<br>' + tr('again'));
+  }
+}
+s.addEventListener('pointerdown', act);
+addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); act(); } });
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+{
+  "id": "2026-12-06-emberwild",
+  "title": {
+    "en": "Emberwild",
+    "zh": "餘燼荒野"
+  },
+  "description": {
+    "en": "An endless open world, the same for everyone who plays. Glowing stones are scattered across mountains, rivers and snow, and your lantern only lasts so far away from them. Climb, glide and plan routes from stone to stone to see how far from the campfire you can get. No quest markers, just beams of light on the horizon.",
+    "zh": "一片無限的開放世界，每個人走的都是同一片荒野。山脈、河谷與雪地間散落著發光的石碑，離開它們，你的燈籠只能撐一段距離。攀爬、滑翔、規劃從一座石碑到下一座的路線，看你能離營火多遠。沒有任務標記，只有地平線上的光柱。"
+  },
+  "date": "2026-12-06",
+  "tags": [
+    "open-world",
+    "exploration",
+    "3d",
+    "relaxing"
+  ],
+  "author": {
+    "name": "HSU"
+  },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": {
+    "en": "Left side: drag to move. Right side: drag to look. JUMP (hold in the air to glide). MAP at top left. Keyboard: WASD, Space, Q/E to turn, M for map",
+    "zh": "左半邊拖曳移動，右半邊拖曳轉視角，「跳」鍵（空中按住滑翔），左上角地圖。鍵盤：WASD、空白鍵、Q/E 轉向、M 地圖"
+  },
+  "orientation": "portrait",
+  "scoreLabel": {
+    "en": "Farthest from the campfire",
+    "zh": "離營火最遠"
+  },
+  "scoreUnit": {
+    "en": "m",
+    "zh": "公尺"
+  },
+  "scoreOrder": "desc",
+  "achievements": [
+    {
+      "id": "first",
+      "name": {
+        "en": "First Light",
+        "zh": "第一道光"
+      },
+      "desc": {
+        "en": "Light your first stone",
+        "zh": "點亮第一座石碑"
+      },
+      "icon": "🕯️"
+    },
+    {
+      "id": "seed",
+      "name": {
+        "en": "Blue Stone",
+        "zh": "藍色石碑"
+      },
+      "desc": {
+        "en": "Find a blue stone",
+        "zh": "找到一座藍色石碑"
+      },
+      "icon": "🔷"
+    },
+    {
+      "id": "glide",
+      "name": {
+        "en": "Long Glide",
+        "zh": "長距滑翔"
+      },
+      "desc": {
+        "en": "Glide 100 m in one go",
+        "zh": "一次滑翔 100 公尺"
+      },
+      "icon": "🪂"
+    },
+    {
+      "id": "s15",
+      "name": {
+        "en": "Wayfinder",
+        "zh": "尋路者"
+      },
+      "desc": {
+        "en": "Light 15 stones",
+        "zh": "點亮 15 座石碑"
+      },
+      "icon": "🧭"
+    },
+    {
+      "id": "s60",
+      "name": {
+        "en": "Lamplighter",
+        "zh": "點燈人"
+      },
+      "desc": {
+        "en": "Light 60 stones",
+        "zh": "點亮 60 座石碑"
+      },
+      "icon": "🏮"
+    },
+    {
+      "id": "d10",
+      "name": {
+        "en": "Beyond the Valley",
+        "zh": "離開山谷"
+      },
+      "desc": {
+        "en": "Get 300 m from the campfire",
+        "zh": "離營火 300 公尺"
+      },
+      "icon": "⛰️"
+    },
+    {
+      "id": "d25",
+      "name": {
+        "en": "Far Country",
+        "zh": "遠方"
+      },
+      "desc": {
+        "en": "Get 750 m from the campfire",
+        "zh": "離營火 750 公尺"
+      },
+      "icon": "🏔️"
+    },
+    {
+      "id": "d50",
+      "name": {
+        "en": "Edge of the Wild",
+        "zh": "荒野盡頭"
+      },
+      "desc": {
+        "en": "Get 1500 m from the campfire",
+        "zh": "離營火 1500 公尺"
+      },
+      "icon": "🌌"
+    }
+  ],
+  "video": "",
+  "sdk": 1
+}

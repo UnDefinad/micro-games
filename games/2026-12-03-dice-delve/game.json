@@ -1,0 +1,29 @@
+{
+  "id": "2026-12-03-dice-delve",
+  "title": { "en": "Dice Delve", "zh": "骰子地城" },
+  "description": {
+    "en": "Roll dice, drag them onto your gear, and read the enemy’s next move. Build a kit from 16 pieces of gear across three floors, beat the Slime King, the Lich and the Dragon — or try today’s Daily Delve, the same dungeon for everyone.",
+    "zh": "擲骰子、拖到裝備上，看清敵人的下一步。三層地城裡收集 16 種裝備，打倒史萊姆王、巫妖和火龍。也可以挑戰每日地城：今天所有人玩到的都一樣。"
+  },
+  "date": "2026-12-03",
+  "tags": ["strategy", "puzzle", "brain-teaser"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": { "en": "Drag a die onto gear (or tap die, then gear). Tap an enemy to target it.", "zh": "把骰子拖到裝備上（或先點骰子再點裝備），點敵人可以選目標" },
+  "orientation": "portrait",
+  "scoreLabel": { "en": "High score", "zh": "最高分" },
+  "scoreUnit": { "en": "pts", "zh": "分" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "boss1", "name": { "en": "Royal Jelly", "zh": "王冠落地" }, "desc": { "en": "Defeat the Slime King", "zh": "打倒史萊姆王" }, "icon": "👑" },
+    { "id": "boss2", "name": { "en": "Lich Slayer", "zh": "驅散亡靈" }, "desc": { "en": "Defeat the Lich", "zh": "打倒巫妖" }, "icon": "💀" },
+    { "id": "escape", "name": { "en": "Dragonfall", "zh": "屠龍者" }, "desc": { "en": "Defeat the Dragon and escape", "zh": "打倒火龍，走出地城" }, "icon": "🐉" },
+    { "id": "untouched", "name": { "en": "Flawless Delve", "zh": "完美通關" }, "desc": { "en": "Escape without taking any damage", "zh": "一點傷害都沒受就通關" }, "icon": "✨" },
+    { "id": "bighit", "name": { "en": "Big Hitter", "zh": "重擊" }, "desc": { "en": "Deal 20+ damage in one hit", "zh": "一擊造成 20 點以上傷害" }, "icon": "💥" },
+    { "id": "fullpack", "name": { "en": "Fully Geared", "zh": "全副武裝" }, "desc": { "en": "Carry 6 pieces of gear", "zh": "帶滿 6 件裝備" }, "icon": "🎒" },
+    { "id": "forged", "name": { "en": "Master Smith", "zh": "鍛造大師" }, "desc": { "en": "Upgrade every piece of gear (4 or more)", "zh": "所有裝備都升級（至少 4 件）" }, "icon": "🔨" },
+    { "id": "dailywin", "name": { "en": "Daily Champion", "zh": "每日冠軍" }, "desc": { "en": "Escape the Daily Delve", "zh": "通關每日挑戰" }, "icon": "🎲" }
+  ],
+  "sdk": 1
+}

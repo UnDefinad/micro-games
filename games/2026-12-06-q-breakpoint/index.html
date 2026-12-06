@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Q: BREAKPOINT</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060d; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+</style>
+<script src="../../sdk/microgame.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+/* =========================================================================
+   Q: BREAKPOINT
+   像素橫板潛入。往下滲透一棟資料設施，每層出口有一把加密鎖：
+   暴力破解（慢、會吵）／質因數分解（找到 p、q 兩片碎片，無聲開鎖）／
+   量子攻擊 Shor（瞬間，但防禦會全面改用後量子密碼）／側通道（在漏電區竊聽）。
+   防禦 AI 會針對你最常用的手段演化。第 6 層金庫拿到資料後，從維修井往上逃，
+   防火牆從下方追上來。
+   ========================================================================= */
+
+/* ---------- 文字 ---------- */
+const TX = {
+  sub: { en: 'Break the keys. Steal the data. Get out.', zh: '破解金鑰，偷走資料，全身而退。' },
+  start: { en: 'Infiltrate', zh: '開始滲透' },
+  best: { en: 'Best haul {n}', zh: '最高收穫 {n}' },
+  floor: { en: 'FLOOR -{n}', zh: '地下 {n} 樓' },
+  vault: { en: 'VAULT', zh: '金庫' },
+  roof: { en: 'ROOFTOP', zh: '頂樓' },
+  shaft: { en: 'ESCAPE SHAFT', zh: '逃生維修井' },
+  hp: { en: 'HP', zh: '生命' },
+  alert: { en: 'ALERT', zh: '警戒' },
+  alarm: { en: 'ALARM!', zh: '警報！' },
+  q: { en: 'QUBITS', zh: '量子電荷' },
+  lockRSA: { en: 'RSA-{b} lock · N = {n}', zh: 'RSA-{b} 鎖・N = {n}' },
+  lockPQC: { en: 'Post-quantum lattice lock', zh: '後量子晶格鎖' },
+  lockVault: { en: 'Vault lock', zh: '金庫鎖' },
+  brute: { en: 'Brute force', zh: '暴力破解' }, bruteD: { en: 'Hold. Slow and loud.', zh: '按住，慢又吵' },
+  factor: { en: 'Factor', zh: '分解' }, factorD: { en: 'Needs fragments p and q', zh: '需要 p、q 兩片碎片' }, factorOk: { en: '{p} × {q} = N', zh: '{p} × {q} = N' },
+  shor: { en: 'Quantum', zh: '量子攻擊' }, shorD: { en: 'Instant. Defense will adapt.', zh: '瞬間開鎖，防禦會升級' }, shorNo: { en: 'Useless on lattice locks', zh: '對晶格鎖無效' },
+  leak: { en: 'Side-channel', zh: '側通道' }, leakD: { en: 'Leaks: {n}/2. Stand in a leak zone.', zh: '已竊聽 {n}/2，站進漏電區' }, leakOk: { en: 'Use leaks: instant', zh: '使用竊聽資料：瞬間開鎖' },
+  noQ: { en: 'No qubits left', zh: '沒有量子電荷' },
+  t0: { en: 'Move with ◀ ▶. Jump. Drop through the open hatch.', zh: '用 ◀ ▶ 移動，跳躍，從打開的艙口跳下去。' },
+  t1: { en: 'Each floor has a locked hatch. Stand at its terminal to pick an attack.', zh: '每層都有一個上鎖的艙口。站到終端機前選擇攻擊方式。' },
+  t2: { en: 'Stay out of the light and the drones’ eyes. Dash into a drone from behind to take it down.', zh: '避開燈光和無人機的視線。從背後衝撞可以撂倒無人機。' },
+  defense: { en: 'DEFENSE LOG', zh: '防禦日誌' },
+  d_long: { en: 'Brute force detected → keys lengthened', zh: '偵測到暴力破解 → 金鑰加長' },
+  d_guard: { en: 'Factor theft detected → key fragments now guarded', zh: '偵測到因數竊取 → 碎片加派守衛' },
+  d_noise: { en: 'Side-channel detected → power noise injected', zh: '偵測到側通道 → 注入電源雜訊' },
+  d_pqc: { en: 'Quantum attack detected → migrating to post-quantum crypto', zh: '偵測到量子攻擊 → 全面改用後量子密碼' },
+  d_patrol: { en: 'Intrusion alarm → patrols doubled', zh: '入侵警報 → 巡邏加倍' },
+  d_none: { en: 'No anomalies. Standard keys.', zh: '沒有異常，標準金鑰。' },
+  data: { en: 'DATA ACQUIRED — RUN!', zh: '資料到手——快逃！' },
+  fw: { en: 'Firewall rising', zh: '防火牆上升中' },
+  win: { en: 'EXTRACTED', zh: '成功撤離' },
+  lose: { en: 'TRACED', zh: '被追蹤到了' },
+  sc_data: { en: 'Vault data', zh: '金庫資料' }, sc_stealth: { en: 'Silent floors', zh: '無警報樓層' }, sc_frag: { en: 'Fragments', zh: '碎片' },
+  sc_down: { en: 'Takedowns', zh: '撂倒' }, sc_time: { en: 'Time bonus', zh: '時間獎勵' }, sc_hits: { en: 'Damage taken', zh: '受到傷害' }, sc_floors: { en: 'Floors cleared', zh: '突破樓層' },
+  total: { en: 'Haul', zh: '收穫' },
+  learn1: { en: 'RSA keeps secrets because multiplying two primes is easy, but splitting the product back apart is extremely hard.', zh: 'RSA 能保密，是因為兩個質數相乘很容易，把乘積拆回去卻極難。' },
+  learn2: { en: 'A big enough quantum computer running Shor’s algorithm could split it fast. That’s why the world is moving to post-quantum cryptography.', zh: '夠大的量子電腦跑 Shor 演算法，就能很快把它拆開。所以全世界正在改用後量子密碼。' },
+  again: { en: 'Run again', zh: '再來一次' },
+  newBest: { en: 'New best!', zh: '新紀錄！' },
+  jump: { en: 'JUMP', zh: '跳' }, dash: { en: 'DASH', zh: '衝' }, act: { en: 'USE', zh: '用' },
+};
+const tr = (k, v = {}) => MicroGame.t(TX[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+
+/* ---------- 存檔 ---------- */
+let save = { best: 0, runs: 0, sound: true, tut: 0 };
+let got = {}, hostBest = 0;
+MicroGame.ready().then((d) => { if (d.save && typeof d.save === 'object') save = { ...save, ...d.save }; if (typeof d.best === 'number') hostBest = d.best; (d.achievements || []).forEach((i) => (got[i] = 1)); });
+const persist = () => MicroGame.save(save);
+const unlockA = (id) => { if (!got[id]) { got[id] = 1; MicroGame.unlock(id); } };
+
+/* ---------- 亂數 ---------- */
+let seed = 1;
+const rnd = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+
+/* =========================================================================
+   調色盤
+   ========================================================================= */
+const PAL = {
+  void: '#05060d', bg0: '#0a0e1f', bg1: '#111733', bg2: '#18214a', bg3: '#22305e',
+  wall: '#141b38', wallL: '#1d2850', panel: '#202c58',
+  top: '#5b6fa8', topL: '#7f95cf', front: '#2b3768', side: '#1b2349', edge: '#9fb3e8',
+  cyan: '#5ff3ff', cyanD: '#1f8fa8', mag: '#ff3e8a', magD: '#8a1d55', amber: '#ffc35a', amberD: '#a8641f', green: '#6dff9e', red: '#ff4b5c', redD: '#7a1426', white: '#eef3ff',
+  hood: '#2f3f78', hoodL: '#4a62ad', coat: '#232c55', coatL: '#36467f', boot: '#10142a', glove: '#8b98cf', scarf: '#ff3e8a', visor: '#5ff3ff',
+};
+
+/* =========================================================================
+   世界產生
+   ========================================================================= */
+let VW = 128, VH = 208; const RW = 240, FH = 112, SLAB = 10, SHX = RW + 8, SHW = 76; // 維修井在塔右側
+const NFLOOR = 6; // 1..5 一般樓層，6 金庫
+let world = null;
+const PRIMES = [11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113];
+function slabY(f) { return (f + 1) * FH - SLAB; }   // 第 f 層地板頂面
+function newWorld() {
+  world = { floors: [], solids: [], shaftLedges: [], defense: { brute: 0, factor: 0, shor: 0, leak: 0, alarms: 0, pqc: false, longKeys: 0, guards: false, noise: false, patrols: false }, fwY: 0, fwOn: false };
+  // 屋頂（第 0 層）
+  const roof = { f: 0, hatchX: 196, solids: [], drones: [], lamps: [{ x: 60 }, { x: 150 }], lasers: [], frags: [], leaks: [], qubits: [], props: [], lock: null, open: true, alarm: false, visited: true, log: [] };
+  world.floors.push(roof);
+  for (let f = 1; f <= NFLOOR; f++) world.floors.push(null);
+  buildFloorGeometry(roof);
+}
+// 每層在玩家抵達前才生成（才能套用防禦演化）
+function genFloor(f) {
+  const D = world.defense, prev = world.floors[f - 1];
+  const entryX = prev.hatchX, vault = f === NFLOOR;
+  let hatchX = entryX < RW / 2 ? ri(150, 205) : ri(24, 90); if (vault) hatchX = -999;
+  const F = { f, entryX, hatchX, solids: [], drones: [], lamps: [], lasers: [], frags: [], leaks: [], qubits: [], props: [], open: false, alarm: false, alert: 0, visited: false, log: [] };
+  const base = slabY(f);
+  // 防禦日誌：這一層套用了哪些演化
+  if (D.pqc && !D._logPqc) { F.log.push('d_pqc'); D._logPqc = 1; }
+  if (D.brute >= 2 && D.longKeys < Math.floor(D.brute / 2)) { D.longKeys = Math.floor(D.brute / 2); F.log.push('d_long'); }
+  if (D.factor >= 2 && !D.guards) { D.guards = true; F.log.push('d_guard'); }
+  if (D.leak >= 2 && !D.noise) { D.noise = true; F.log.push('d_noise'); }
+  if (D.alarms >= 1 && !D.patrols) { D.patrols = true; F.log.push('d_patrol'); }
+  if (!F.log.length) F.log.push('d_none');
+  // 鎖
+  const pqc = D.pqc;
+  const bits = [512, 1024, 2048, 4096][Math.min(3, (f >= 4 ? 1 : 0) + D.longKeys + (vault ? 1 : 0))];
+  const p = pick(PRIMES), q = pick(PRIMES.filter((x) => x !== p));
+  const termX = vault ? 196 : clamp(hatchX + (hatchX > RW / 2 ? -30 : 26), 14, RW - 20);
+  F.lock = { pqc, bits, p, q, N: p * q, x: termX, prog: 0, brute: (pqc ? 26 : 7) * (bits / 1024) * (vault ? 1.4 : 1), vault };
+  // 平台（2.5D 方塊）
+  const nLedge = ri(2, 3);
+  for (let i = 0; i < nLedge; i++) {
+    const w = ri(26, 46), x = clamp(ri(10, RW - w - 10), 6, RW - w - 6), y = base - ri(22, 40);
+    if (Math.abs(x + w / 2 - entryX) < 30 && y < base - 30) continue;
+    F.solids.push({ x, y, w, h: 8, kind: 'ledge' });
+  }
+  // 機櫃（可站上去、也是掩護）
+  for (let i = 0; i < 2; i++) { const x = ri(16, RW - 30); if (Math.abs(x - hatchX) < 26 || Math.abs(x - termX) < 20 || Math.abs(x - entryX) < 20) continue; F.solids.push({ x, y: base - 22, w: 14, h: 22, kind: 'rack' }); }
+  // 燈
+  const nl = ri(2, 3); for (let i = 0; i < nl; i++) F.lamps.push({ x: 30 + i * (RW - 60) / Math.max(1, nl - 1) + ri(-14, 14) });
+  // 無人機
+  const nd = Math.min(4, 1 + Math.floor(f / 2) + (D.patrols ? 1 : 0) + (vault ? 1 : 0));
+  for (let i = 0; i < nd; i++) {
+    const onLedge = F.solids.filter((s) => s.kind === 'ledge');
+    const hy = base - (i % 2 ? 40 + ri(0, 14) : 18 + ri(0, 6));
+    const minX = ri(10, 80), maxX = Math.min(RW - 10, minX + ri(70, 150));
+    F.drones.push({ x: ri(minX, maxX), y: hy, dir: rnd() < 0.5 ? -1 : 1, minX, maxX, spd: 16 + f * 1.5, state: 'patrol', t: 0, sus: 0, cd: 0, down: false, look: 0 });
+  }
+  // 雷射柵
+  if (f >= 2) { const n = f >= 4 ? 2 : 1; for (let i = 0; i < n; i++) { const x = ri(40, RW - 40); if (Math.abs(x - termX) > 18 && Math.abs(x - entryX) > 18) F.lasers.push({ x, on: true, t: rnd() * 3, per: 2.6 - f * 0.12 }); } }
+  // 碎片（RSA 層）放在危險的位置：平台上或無人機巡邏路線上
+  if (!pqc) {
+    const spots = F.solids.filter((s) => s.kind === 'ledge' || s.kind === 'rack').map((s) => ({ x: s.x + s.w / 2, y: s.y - 6 }));
+    while (spots.length < 2) spots.push({ x: ri(20, RW - 20), y: base - 6 });
+    spots.sort(() => rnd() - 0.5);
+    [p, q].forEach((v, i) => F.frags.push({ x: spots[i].x, y: spots[i].y, v, taken: false }));
+    if (D.guards) F.frags.forEach((fr) => F.drones.push({ x: fr.x, y: fr.y - 6, dir: 1, minX: fr.x - 26, maxX: fr.x + 26, spd: 14, state: 'patrol', t: 0, sus: 0, cd: 0, down: false, look: 0 }));
+  }
+  // 漏電區（側通道）
+  const nLeak = pqc ? 2 : 1;
+  for (let i = 0; i < nLeak; i++) { let x = ri(20, RW - 40); if (Math.abs(x - entryX) < 24) x = (x + 90) % (RW - 40) + 10; F.leaks.push({ x, w: 22, prog: 0, done: false }); }
+  // 量子電荷：第 2、4 層藏一個
+  if ((f === 2 || f === 4) && !vault) { const s = F.solids.filter((s) => s.kind === 'ledge'); const at = s.length ? s[s.length - 1] : { x: ri(20, RW - 30), y: base, w: 10 }; F.qubits.push({ x: at.x + at.w / 2, y: at.y - 14, taken: false }); }
+  // 道具
+  F.props.push({ kind: 'term', x: termX });
+  if (vault) { F.core = { x: 120, y: base - 16, taken: false }; F.lamps = [{ x: 60 }, { x: 180 }]; }
+  buildFloorGeometry(F);
+  world.floors[f] = F;
+  return F;
+}
+function buildFloorGeometry(F) {
+  // 地板（有艙口的洞）＋牆
+  const y = slabY(F.f), hx = F.hatchX;
+  if (hx > 0) { F.solids.push({ x: -8, y, w: hx - 8 + 8, h: SLAB, kind: 'slab' }); F.solids.push({ x: hx + 8, y, w: RW - hx - 8 + 8, h: SLAB, kind: 'slab' }); F.hatch = { x: hx - 8, y, w: 16, h: SLAB, kind: 'hatch' }; }
+  else F.solids.push({ x: -8, y, w: RW + 16, h: SLAB, kind: 'slab' });
+}
+function genShaft() {
+  // 從金庫（第 6 層）往上到屋頂的維修井：左右交錯的小平台、雷射
+  const top = slabY(0) - 30, bottom = slabY(NFLOOR);
+  world.shaftLedges = [];
+  let side = 0;
+  for (let y = bottom - 26; y > top + 10; y -= ri(20, 26)) {
+    side = 1 - side; const w = ri(16, 24);
+    world.shaftLedges.push({ x: side ? SHX + SHW - w : SHX, y, w, h: 6, kind: 'ledge' });
+    if (rnd() < 0.18 && y < bottom - 80) world.shaftLedges.push({ x: SHX + 20, y: y - 10, w: SHW - 40, h: 2, kind: 'beam', t: rnd() * 2 });
+  }
+  world.shaftLedges.push({ x: SHX - 6, y: top, w: SHW + 12, h: 8, kind: 'ledge', exit: true });
+  world.shaftLedges.push({ x: SHX - 8, y: bottom, w: SHW + 16, h: SLAB, kind: 'ledge' });
+  world.fwY = bottom + 40; world.fwOn = true;
+}
+
+/* =========================================================================
+   音效
+   ========================================================================= */
+let ac = null, master = null, bgm = null;
+function audio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = save.sound ? 0.5 : 0; master.connect(ac.destination); startBgm(); } catch (e) { ac = null; }
+}
+function beep(f, dur = 0.1, type = 'square', vol = 0.06, when = 0, f2 = 0) {
+  if (!ac || !save.sound) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur = 0.2, vol = 0.08, f = 1200) {
+  if (!ac || !save.sound) return; const len = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = vol; s.connect(fl); fl.connect(g); g.connect(master); s.start();
+}
+// 低沉的電子 bgm：16 步琶音
+let bgmStep = 0, bgmNext = 0, bgmMode = 'calm';
+function startBgm() { bgm = true; }
+function tickBgm() {
+  if (!ac || !bgm || !save.sound) return;
+  const now = ac.currentTime; if (bgmNext < now) bgmNext = now + 0.05;
+  const tempo = bgmMode === 'alarm' ? 0.11 : bgmMode === 'escape' ? 0.1 : 0.16;
+  while (bgmNext < now + 0.2) {
+    const s = bgmStep % 16, root = bgmMode === 'calm' ? 55 : 58.27;
+    if (s % 4 === 0) beep(root, 0.25, 'triangle', 0.07, bgmNext - now);
+    const arp = [0, 7, 12, 15, 12, 7, 3, 7][s % 8];
+    if (bgmMode !== 'calm' || s % 2 === 0) beep(root * 4 * Math.pow(2, arp / 12), 0.09, 'square', bgmMode === 'calm' ? 0.012 : 0.02, bgmNext - now);
+    if (bgmMode !== 'calm' && s % 4 === 2) noise(0.05, 0.03, 6000);
+    bgmStep++; bgmNext += tempo;
+  }
+}
+const sfx = {
+  jump() { beep(300, 0.08, 'square', 0.04, 0, 520); },
+  land() { noise(0.04, 0.04, 800); },
+  dash() { noise(0.12, 0.06, 3000); beep(700, 0.1, 'sawtooth', 0.03, 0, 200); },
+  pick() { [0, 4, 7, 12].forEach((s, i) => beep(660 * Math.pow(2, s / 12), 0.08, 'square', 0.04, i * 0.04)); },
+  hackTick() { beep(880 + Math.random() * 300, 0.03, 'square', 0.025); },
+  unlock() { [0, 7, 12].forEach((s, i) => beep(440 * Math.pow(2, s / 12), 0.14, 'square', 0.05, i * 0.07)); noise(0.2, 0.05, 2000); },
+  quantum() { for (let i = 0; i < 10; i++) beep(200 + i * 160, 0.12, 'sine', 0.04, i * 0.03); },
+  alarm() { for (let i = 0; i < 4; i++) { beep(880, 0.15, 'square', 0.05, i * 0.3); beep(660, 0.15, 'square', 0.05, i * 0.3 + 0.15); } },
+  spotted() { beep(1200, 0.06, 'square', 0.05); beep(1500, 0.06, 'square', 0.05, 0.07); },
+  hit() { noise(0.2, 0.12, 900); beep(120, 0.2, 'sawtooth', 0.06); },
+  shot() { beep(1800, 0.05, 'square', 0.025, 0, 600); },
+  takedown() { noise(0.25, 0.1, 1500); beep(200, 0.2, 'square', 0.05, 0, 60); },
+  leak() { beep(1320, 0.05, 'sine', 0.03); },
+  win() { [0, 4, 7, 12, 16, 19].forEach((s, i) => beep(330 * Math.pow(2, s / 12), 0.25, 'square', 0.05, i * 0.1)); },
+  lose() { [7, 4, 0, -5].forEach((s, i) => beep(220 * Math.pow(2, s / 12), 0.3, 'sawtooth', 0.05, i * 0.15)); },
+};
+
+/* =========================================================================
+   玩家與狀態
+   ========================================================================= */
+let scene = 'title', time = 0, run = null;
+const pl = { x: 20, y: 0, vx: 0, vy: 0, w: 7, h: 13, ground: false, face: 1, wall: 0, coyote: 0, buffer: 0, dash: 0, dashCd: 0, inv: 0, anim: 0, hack: false, still: 0, hp: 3, lit: false };
+let input = { l: 0, r: 0, j: 0, d: 0, a: 0 }, prevInput = { ...input };
+let cam = { x: 0, y: 0 }, shake = 0, fx = [], bullets = [], banner = null, tip = null;
+function startRun() {
+  audio(); seed = (Date.now() & 0xffffff) | 1; newWorld();
+  Object.assign(pl, { x: 26, y: slabY(0) - 13, vx: 0, vy: 0, ground: true, face: 1, dash: 0, dashCd: 0, inv: 0, hp: 3, hack: false, still: 0 });
+  run = { t: 0, f: 0, qubits: 1, leaks: 0, frags: 0, downs: 0, silent: 0, hits: 0, escaped: false, phase: 'infil', over: false, overT: 0, result: null, maxFloor: 0, usedShor: false, usedBrute: false, usedFactor: false, usedLeak: false };
+  cam.x = 0; cam.y = slabY(0) - VH * 0.6; fx = []; bullets = []; banner = { text: tr('roof'), t: 0, sub: null }; tip = save.tut ? null : { k: 't0', t: 0 };
+  genFloor(1); bgmMode = 'calm'; scene = 'play';
+}
+const curFloor = () => world.floors[run.f];
+function allSolids() {
+  const F = curFloor(), out = [];
+  for (const f of [run.f - 1, run.f, run.f + 1]) { const G = world.floors[f]; if (!G) continue; out.push(...G.solids); if (G.hatch && !G.open) out.push(G.hatch); }
+  if (run.phase === 'escape') out.push(...world.shaftLedges.filter((s) => s.kind === 'ledge'));
+  return out;
+}
+function wallsAt() {
+  // 塔的左右牆；逃脫時改成維修井的牆
+  if (run.phase === 'escape' && pl.x > RW - 2) return [SHX, SHX + SHW];
+  return [0, RW + (run.phase === 'escape' && run.f === NFLOOR ? SHX + SHW - RW : 0)];
+}
+
+/* ---------- 物理 ---------- */
+const GRAV = 560, RUN = 72, JUMPV = 230, DASHV = 190;
+function physics(dt) {
+  const mv = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+  if (pl.hack) { pl.vx = 0; } else {
+    if (pl.dash > 0) { pl.dash -= dt; pl.vx = pl.face * DASHV; pl.vy = 0; }
+    else { if (mv) { pl.face = mv; pl.vx = lerp(pl.vx, mv * RUN, 1 - Math.exp(-dt * (pl.ground ? 18 : 8))); } else pl.vx = lerp(pl.vx, 0, 1 - Math.exp(-dt * (pl.ground ? 20 : 3))); }
+  }
+  pl.coyote = pl.ground ? 0.1 : Math.max(0, pl.coyote - dt); pl.buffer = Math.max(0, pl.buffer - dt); pl.dashCd = Math.max(0, pl.dashCd - dt); pl.inv = Math.max(0, pl.inv - dt);
+  if (pl.buffer > 0 && !pl.hack) {
+    if (pl.ground || pl.coyote > 0) { pl.vy = -JUMPV; pl.ground = false; pl.coyote = 0; pl.buffer = 0; sfx.jump(); }
+    else if (pl.wall) { pl.vy = -JUMPV * 0.95; pl.vx = -pl.wall * RUN * 1.15; pl.face = -pl.wall; pl.buffer = 0; sfx.jump(); fxBurst(pl.x, pl.y + 8, PAL.cyan, 5); }
+  }
+  if (pl.dash <= 0) { pl.vy += GRAV * dt; if (!input.j && pl.vy < -60) pl.vy += GRAV * 1.6 * dt; }
+  if (pl.wall && pl.vy > 40 && !pl.ground) pl.vy = 40; // 貼牆滑
+  pl.vy = Math.min(pl.vy, 320);
+  const sol = allSolids(), [wl, wr] = wallsAt();
+  // X
+  pl.x += pl.vx * dt; pl.wall = 0;
+  for (const s of sol) if (ov(pl, s)) { if (pl.vx > 0) pl.x = s.x - pl.w; else if (pl.vx < 0) pl.x = s.x + s.w; pl.vx = 0; }
+  if (pl.x < wl) { pl.x = wl; pl.wall = -1; } if (pl.x + pl.w > wr) { pl.x = wr - pl.w; pl.wall = 1; }
+  if (!(mv === pl.wall || run.phase === 'escape')) pl.wall = 0;
+  // Y
+  const was = pl.ground; pl.y += pl.vy * dt; pl.ground = false;
+  for (const s of sol) if (ov(pl, s)) { if (pl.vy > 0) { pl.y = s.y - pl.h; pl.ground = true; } else if (pl.vy < 0) pl.y = s.y + s.h; pl.vy = 0; }
+  if (pl.ground && !was) { sfx.land(); fxBurst(pl.x + pl.w / 2, pl.y + pl.h, PAL.edge, 3); }
+  if (pl.ground) pl.wall = 0;
+}
+const ov = (a, s) => a.x < s.x + s.w && a.x + a.w > s.x && a.y < s.y + s.h && a.y + a.h > s.y;
+
+/* =========================================================================
+   更新
+   ========================================================================= */
+function update(dt) {
+  time += dt;
+  if (scene !== 'play') return;
+  if (run.over) { run.overT += dt; return; }
+  run.t += dt;
+  // 行動鍵（邊緣觸發）
+  const press = (k) => input[k] && !prevInput[k];
+  if (press('j')) pl.buffer = 0.13;
+  if (press('d') && pl.dashCd <= 0 && !pl.hack) { pl.dash = 0.16; pl.dashCd = 0.75; pl.inv = 0.2; sfx.dash(); }
+  physics(dt);
+  // 樓層判定
+  const fNow = clamp(Math.floor((pl.y + pl.h - 2) / FH), 0, NFLOOR);
+  if (fNow !== run.f && run.phase === 'infil' && fNow > run.f) enterFloor(fNow);
+  if (run.phase === 'escape') { const f2 = clamp(Math.floor((pl.y + pl.h - 2) / FH), 0, NFLOOR); run.f = f2; }
+  const F = curFloor();
+  // 無人機、雷射、燈
+  updateHazards(F, dt);
+  if (run.phase === 'escape') updateEscape(dt);
+  // 撿東西
+  F.frags.forEach((fr) => { if (!fr.taken && Math.abs(fr.x - (pl.x + 3)) < 8 && Math.abs(fr.y - (pl.y + 6)) < 12) { fr.taken = true; run.frags++; sfx.pick(); fxBurst(fr.x, fr.y, PAL.cyan, 14); } });
+  F.qubits.forEach((q) => { if (!q.taken && Math.abs(q.x - (pl.x + 3)) < 9 && Math.abs(q.y - (pl.y + 6)) < 12) { q.taken = true; run.qubits++; sfx.quantum(); fxBurst(q.x, q.y, PAL.mag, 20); } });
+  if (F.core && !F.core.taken && F.open && Math.abs(F.core.x - (pl.x + 3)) < 10 && Math.abs(F.core.y - (pl.y + 6)) < 14) takeData();
+  // 側通道：站在漏電區、沒被看到、不動
+  const moving = Math.abs(pl.vx) > 5 || !pl.ground;
+  pl.still = moving ? 0 : pl.still + dt;
+  F.leaks.forEach((lk) => {
+    if (lk.done) return;
+    const inZone = pl.x + 3 > lk.x && pl.x + 3 < lk.x + lk.w && pl.ground;
+    if (inZone && !moving && F.alert < 0.3) { lk.prog += dt / (world.defense.noise ? 4.5 : 2.6); if (Math.random() < 0.15) sfx.leak(); if (lk.prog >= 1) { lk.done = true; run.leaks++; sfx.pick(); fxBurst(lk.x + lk.w / 2, slabY(F.f) - 2, PAL.green, 14); } }
+    else lk.prog = Math.max(0, lk.prog - dt * 0.3);
+  });
+  // 終端機（暴力破解：按住 USE）
+  pl.hack = false;
+  const L = F.lock;
+  if (L && !F.open && atTerminal()) {
+    if (input.a || hackHold) {
+      pl.hack = true; L.prog += dt / L.brute; run.usedBrute = true;
+      L.noiseT = (L.noiseT || 0) - dt; if (L.noiseT <= 0) { L.noiseT = 0.55; sfx.hackTick(); makeNoise(F, L.x, 90); }
+      if (L.prog >= 1) openLock(F, 'brute');
+    }
+  }
+  // 提示
+  if (tip) { tip.t += dt; if (tip.t > 6) tip = null; }
+  if (banner) { banner.t += dt; if (banner.t > 3.2) banner = null; }
+  // 鏡頭
+  const tx = clamp(pl.x + 4 - VW / 2 + pl.face * 14, -10, (run.phase === 'escape' ? SHX + SHW + 10 : RW + 10) - VW);
+  const ty = pl.y - VH * (run.phase === 'escape' ? 0.45 : 0.55);
+  cam.x = lerp(cam.x, tx, 1 - Math.exp(-dt * 5)); cam.y = lerp(cam.y, ty, 1 - Math.exp(-dt * 6));
+  shake = Math.max(0, shake - dt * 2);
+  fx = fx.filter((p) => (p.life -= dt) > 0); fx.forEach((p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; });
+  bgmMode = run.phase === 'escape' ? 'escape' : F.alarm ? 'alarm' : 'calm';
+  tickBgm();
+  prevInput = { ...input };
+}
+let hackHold = 0;
+function atTerminal() { const L = curFloor().lock; return L && Math.abs(pl.x + 3 - L.x) < 10 && pl.ground && Math.abs(pl.y + pl.h - slabY(run.f)) < 3; }
+function enterFloor(f) {
+  run.f = f; run.maxFloor = Math.max(run.maxFloor, f);
+  const F = world.floors[f] || genFloor(f);
+  if (!F.visited) {
+    F.visited = true;
+    banner = { text: f === NFLOOR ? tr('vault') : tr('floor', { n: f }), t: 0, sub: F.log.map((k) => tr(k)) };
+    if (f === 1 && !save.tut) tip = { k: 't1', t: 0 };
+    if (f === 2 && !save.tut) { tip = { k: 't2', t: 0 }; save.tut = 1; persist(); }
+    // 下一層先生成，讓玩家從艙口看下去
+  }
+}
+function openLock(F, how) {
+  F.open = true; sfx.unlock(); shake = 0.4; fxBurst(F.lock.x, slabY(F.f) - 8, how === 'shor' ? PAL.mag : how === 'factor' ? PAL.cyan : how === 'leak' ? PAL.green : PAL.amber, 30);
+  const D = world.defense;
+  if (how === 'brute') D.brute++; if (how === 'factor') { D.factor++; run.usedFactor = true; } if (how === 'leak') { D.leak++; run.usedLeak = true; }
+  if (how === 'shor') { D.shor++; D.pqc = true; run.usedShor = true; unlockA('shor'); }
+  if (!F.alarm) run.silent++;
+  if (F.f < NFLOOR) { if (!world.floors[F.f + 1]) genFloor(F.f + 1); }
+  if (F.f === NFLOOR) { /* 金庫門打開 */ }
+  if (F.lock.pqc && how !== 'brute') unlockA('pqc');
+}
+function useTool(tool) {
+  const F = curFloor(), L = F.lock; if (!L || F.open || !atTerminal()) return;
+  if (tool === 'factor' && !L.pqc && F.frags.every((f) => f.taken)) openLock(F, 'factor');
+  else if (tool === 'shor' && !L.pqc && run.qubits > 0) { run.qubits--; sfx.quantum(); openLock(F, 'shor'); }
+  else if (tool === 'leak' && run.leaks >= 2) { run.leaks -= 2; openLock(F, 'leak'); }
+  else if (tool === 'leak' && run.leaks === 1) { run.leaks = 0; L.prog = Math.min(0.95, L.prog + 0.5); sfx.pick(); world.defense.leak++; }
+}
+function makeNoise(F, x, r) { F.drones.forEach((d) => { if (!d.down && Math.abs(d.x - x) < r && d.state === 'patrol') { d.state = 'sus'; d.t = 2.5; d.dir = Math.sign(x - d.x) || 1; } }); }
+function updateHazards(F, dt) {
+  const px = pl.x + pl.w / 2, py = pl.y + 6;
+  // 是否在燈光下
+  pl.lit = F.lamps.some((lm) => { const top = slabY(F.f - 1) + SLAB, bot = slabY(F.f); if (py < top || py > bot) return false; const k = (py - top) / (bot - top), half = 4 + k * 26; return Math.abs(px - lm.x) < half; });
+  let seen = false;
+  for (const d of F.drones) {
+    if (d.down) { d.t += dt; continue; }
+    // 移動
+    if (d.state === 'patrol') { d.x += d.dir * d.spd * dt; if (d.x < d.minX) { d.x = d.minX; d.dir = 1; d.look = 0.8; } if (d.x > d.maxX) { d.x = d.maxX; d.dir = -1; d.look = 0.8; } }
+    else if (d.state === 'sus') { d.t -= dt; d.x += d.dir * d.spd * 0.6 * dt; if (d.t <= 0) d.state = F.alarm ? 'alert' : 'patrol'; }
+    else if (d.state === 'alert') { const tx = px - d.dir * 34; d.x = lerp(d.x, clamp(tx, d.minX - 30, d.maxX + 30), 1 - Math.exp(-dt * 1.2)); d.dir = Math.sign(px - d.x) || d.dir; d.cd -= dt; if (d.cd <= 0 && canSee(d, px, py, 90)) { d.cd = 1.1; bullets.push({ x: d.x, y: d.y + 2, vx: Math.sign(px - d.x) * 120, vy: (py - d.y) / Math.max(20, Math.abs(px - d.x)) * 120, life: 2 }); sfx.shot(); } }
+    d.x = clamp(d.x, 4, RW - 4);
+    // 視線
+    const range = F.alarm ? 80 : 58;
+    if (canSee(d, px, py, range)) {
+      const close = Math.hypot(px - d.x, py - d.y) < 22;
+      if (pl.lit || close || F.alarm) { seen = true; F.alert = Math.min(1, F.alert + dt * (pl.lit ? 1.4 : 0.8)); if (d.state === 'patrol') { d.state = 'sus'; d.t = 1.5; sfx.spotted(); } }
+    }
+    // 撂倒：衝刺從背後撞上
+    if (pl.dash > 0 && Math.abs(px - d.x) < 9 && Math.abs(py - d.y) < 10 && (d.state !== 'alert' && Math.sign(px - d.x) !== d.dir)) { d.down = true; d.t = 0; run.downs++; sfx.takedown(); shake = 0.3; fxBurst(d.x, d.y, PAL.amber, 18); if (run.downs >= 5) unlockA('ghost'); }
+  }
+  if (!seen) F.alert = Math.max(0, F.alert - dt * (F.alarm ? 0 : 0.25));
+  if (F.alert >= 1 && !F.alarm) { F.alarm = true; world.defense.alarms++; sfx.alarm(); shake = 0.5; F.drones.forEach((d) => { if (!d.down) { d.state = 'alert'; d.cd = 0.8; } }); }
+  // 雷射
+  for (const lz of F.lasers) { lz.t += dt; lz.on = (lz.t % lz.per) < lz.per * 0.62; const top = slabY(F.f - 1) + SLAB; if (lz.on && pl.inv <= 0 && px > lz.x - 2 && px < lz.x + 2 && pl.y + pl.h > top && pl.y < slabY(F.f)) { hurt(); F.alert = Math.min(1, F.alert + 0.5); } }
+  // 子彈
+  bullets = bullets.filter((b) => (b.life -= dt) > 0); bullets.forEach((b) => { b.x += b.vx * dt; b.y += b.vy * dt; if (pl.inv <= 0 && Math.abs(b.x - px) < 5 && Math.abs(b.y - py) < 8) { b.life = 0; hurt(); } });
+}
+function canSee(d, px, py, range) {
+  const dx = px - d.x, dy = py - d.y, dist = Math.hypot(dx, dy); if (dist > range) return false;
+  if (Math.sign(dx) !== d.dir && dist > 10) return false;
+  if (Math.abs(dy) > Math.abs(dx) * 0.55 + 8) return false;
+  // 被方塊擋住
+  const sol = allSolids();
+  for (let i = 1; i < 8; i++) { const sx = d.x + dx * i / 8, sy = d.y + dy * i / 8; if (sol.some((s) => sx > s.x && sx < s.x + s.w && sy > s.y && sy < s.y + s.h)) return false; }
+  return true;
+}
+function hurt() {
+  pl.hp--; pl.inv = 1.2; run.hits++; sfx.hit(); shake = 0.6; fxBurst(pl.x + 3, pl.y + 6, PAL.red, 16);
+  if (pl.hp <= 0) endRun(false);
+}
+function takeData() {
+  const F = curFloor(); F.core.taken = true; sfx.alarm(); shake = 1; run.phase = 'escape'; genShaft();
+  F.alarm = true; F.drones.forEach((d) => { if (!d.down) { d.state = 'alert'; } });
+  banner = { text: tr('data'), t: 0, sub: [tr('fw')] }; fxBurst(F.core.x, F.core.y, PAL.cyan, 40); unlockA('vault');
+}
+function updateEscape(dt) {
+  // 防火牆往上爬，越來越快
+  const spd = 15 + Math.min(16, run.t * 0.05) + (pl.y < world.fwY - 160 ? 22 : 0);
+  world.fwY -= spd * dt;
+  if (pl.y + pl.h > world.fwY) { endRun(false); }
+  world.shaftLedges.forEach((s) => { if (s.kind === 'beam') { s.t += dt; s.on = (s.t % 2.2) < 1.3; if (s.on && pl.inv <= 0 && ov(pl, { x: s.x, y: s.y - 1, w: s.w, h: 3 })) hurt(); } });
+  const exit = world.shaftLedges.find((s) => s.exit); if (pl.ground && Math.abs(pl.y + pl.h - exit.y) < 2 && pl.x > SHX - 4) endRun(true);
+}
+function endRun(win) {
+  run.over = true; run.overT = 0; run.result = win;
+  const sc = { data: win ? 1000 : 0, stealth: run.silent * 150, frag: run.frags * 40, down: run.downs * 60, time: win ? Math.max(0, Math.round((420 - run.t) * 4)) : 0, hits: -run.hits * 50, floors: win ? 0 : run.maxFloor * 100 };
+  run.score = Math.max(0, Object.values(sc).reduce((a, b) => a + b, 0)); run.sc = sc;
+  run.newBest = run.score > Math.max(save.best, hostBest);
+  save.best = Math.max(save.best, run.score); save.runs++; persist(); MicroGame.score(run.score);
+  if (win) { sfx.win(); unlockA('escape'); if (run.hits === 0) unlockA('clean'); if (!run.usedShor) unlockA('classical'); if (world.defense.alarms === 0) unlockA('silent'); }
+  else sfx.lose();
+}
+
+/* =========================================================================
+   繪圖（低解析度畫布 → 放大）
+   ========================================================================= */
+const cv = document.getElementById('c'), x = cv.getContext('2d');
+const lc = document.createElement('canvas'); lc.width = VW; lc.height = VH; let g = lc.getContext('2d'); const g0 = g;
+const hc = document.createElement('canvas'); hc.width = 32; hc.height = 28; const hg = hc.getContext('2d');
+const tc = document.createElement('canvas'); tc.width = 32; tc.height = 28; const tg = tc.getContext('2d');
+const dk = document.createElement('canvas'); dk.width = VW; dk.height = VH; const dg = dk.getContext('2d');
+let W = 0, H = 0, DPR = 1, U = 1, SC = 2, VX = 0, VY = 0, PANH = 0, PORT = true;
+function layout() {
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  PORT = H > W; U = Math.min(W, H) / 390;
+  if (PORT) { VW = 128; SC = W / VW; VH = clamp(Math.floor((H - 196 * U) / SC), 170, 320); PANH = H - SC * VH; }
+  else { VH = 150; SC = H / VH; VW = Math.ceil(W / SC); PANH = 0; }
+  VX = (W - SC * VW) / 2; VY = 0;
+  lc.width = VW; lc.height = VH; dk.width = VW; dk.height = VH;
+}
+addEventListener('resize', layout); layout();
+const R = (c, a, b, w, h) => { g.fillStyle = c; g.fillRect(Math.round(a), Math.round(b), w, h); };
+// 2.5D 方塊：頂面＋正面＋右側面
+function block(s, c1 = PAL.top, c2 = PAL.front, c3 = PAL.side, d = 3) {
+  const a = Math.round(s.x - cam.x), b = Math.round(s.y - cam.y);
+  g.fillStyle = c3; g.beginPath(); g.moveTo(a + s.w, b); g.lineTo(a + s.w + d, b - d); g.lineTo(a + s.w + d, b + s.h - d); g.lineTo(a + s.w, b + s.h); g.fill();
+  g.fillStyle = c1; g.beginPath(); g.moveTo(a, b); g.lineTo(a + d, b - d); g.lineTo(a + s.w + d, b - d); g.lineTo(a + s.w, b); g.fill();
+  R(c2, a, b, s.w, s.h);
+  R(PAL.edge, a, b, s.w, 1);
+}
+function drawBg() {
+  // 遠景：機房牆（視差 0.3）
+  const gr = g.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, PAL.bg0); gr.addColorStop(1, PAL.void); g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
+  const p1x = cam.x * 0.3, p1y = cam.y * 0.3;
+  for (let i = -1; i < VW / 24 + 2; i++) {
+    const bx = Math.floor(i * 24 - (p1x % 24)), col = Math.floor((p1x / 24)) + i;
+    for (let j = -1; j < VH / 20 + 2; j++) {
+      const by = Math.floor(j * 20 - (p1y % 20)), row = Math.floor(p1y / 20) + j;
+      R(PAL.bg1, bx + 2, by + 2, 18, 16);
+      const hsh = Math.abs(Math.sin(col * 12.9 + row * 78.2) * 43758) % 1;
+      if (hsh > 0.35) { const on = Math.sin(time * (2 + hsh * 5) + col) > 0.3; R(on ? (hsh > 0.8 ? PAL.mag : PAL.cyanD) : PAL.bg2, bx + 4 + (hsh * 10 | 0), by + 5, 1, 1); }
+      if (hsh > 0.6) R(PAL.bg2, bx + 4, by + 10, 12, 1);
+    }
+  }
+  // 中景：機櫃剪影與管線（視差 0.6）
+  const p2x = cam.x * 0.6, p2y = cam.y * 0.6;
+  for (let i = -1; i < VW / 40 + 2; i++) {
+    const bx = Math.floor(i * 40 - (p2x % 40)), col = Math.floor(p2x / 40) + i;
+    const hh = 60 + (Math.abs(Math.sin(col * 3.7)) * 40 | 0);
+    for (let k = 0; k < VH / (FH * 0.6) + 2; k++) {
+      const by = Math.floor(k * FH * 0.6 - (p2y % (FH * 0.6)) + 30);
+      R('#0d1330', bx + 6, by, 22, hh * 0.5);
+      R('#141c40', bx + 6, by, 22, 2); R('#0a0f26', bx + 28, by, 3, hh * 0.5);
+      for (let l = 0; l < 6; l++) { const on = Math.sin(time * 3 + col * 2 + l + k) > 0.6; R(on ? PAL.cyanD : '#1a2350', bx + 9 + (l % 3) * 6, by + 5 + (l / 3 | 0) * 6, 2, 1); }
+    }
+    R('#0f1531', bx + 34, 0, 2, VH);
+  }
+}
+function drawFloorBack(F) {
+  // 房間背牆（比遠景亮一點的面板）＋天花板
+  const top = (F.f === 0 ? slabY(0) - FH * 0.8 : slabY(F.f - 1) + SLAB), bot = slabY(F.f);
+  const a = Math.round(-cam.x), b = Math.round(top - cam.y);
+  g.fillStyle = 'rgba(20,27,56,0.82)'; g.fillRect(a, b, RW, bot - top);
+  for (let i = 0; i < RW; i += 20) R(PAL.wallL, a + i, b, 1, bot - top);
+  R(PAL.wallL, a, Math.round(bot - cam.y) - 16, RW, 1);
+  // 牆上的線纜槽
+  R('#0e1430', a, b + 6, RW, 3); R('#26346a', a, b + 6, RW, 1);
+}
+function drawFloor(F) {
+  if (!F) return;
+  if (F.f > 0) drawFloorBack(F);
+  const bot = slabY(F.f);
+  // 燈（燈具本身；光錐在光照層）
+  F.lamps.forEach((lm) => { const a = Math.round(lm.x - cam.x), b = Math.round((F.f === 0 ? bot - 70 : slabY(F.f - 1) + SLAB) - cam.y); R('#3a4680', a - 5, b, 10, 2); R(PAL.amber, a - 3, b + 2, 6, 1); });
+  // 漏電區
+  F.leaks.forEach((lk) => { const a = Math.round(lk.x - cam.x), b = Math.round(bot - cam.y); const c = lk.done ? '#1d4a33' : (Math.sin(time * 6 + lk.x) > 0 ? PAL.green : '#2fa860'); for (let i = 0; i < lk.w; i += 3) R(c, a + i, b - 1, 2, 1); if (!lk.done && lk.prog > 0) { R('#0b2a1a', a, b - 18, lk.w, 2); R(PAL.green, a, b - 18, Math.round(lk.w * lk.prog), 2); } if (!lk.done) { const zz = Math.sin(time * 9 + lk.x) * 2; R(PAL.green, a + lk.w / 2 - 1 + zz, b - 6, 1, 3); } });
+  // 實體方塊
+  F.solids.forEach((s) => {
+    if (s.kind === 'slab') block(s, PAL.top, PAL.front, PAL.side, 4);
+    else if (s.kind === 'ledge') block(s, PAL.topL, PAL.front, PAL.side, 3);
+    else if (s.kind === 'rack') { block(s, '#3d4b85', '#1a2350', '#11183a', 3); const a = Math.round(s.x - cam.x), b = Math.round(s.y - cam.y); for (let i = 0; i < 5; i++) { R('#0e1430', a + 2, b + 3 + i * 4, s.w - 4, 2); R(Math.sin(time * 4 + i + s.x) > 0.2 ? PAL.cyan : PAL.cyanD, a + 3, b + 3 + i * 4, 1, 1); R(Math.sin(time * 3 + i * 2 + s.x) > 0.5 ? PAL.amber : '#2a2f55', a + s.w - 5, b + 3 + i * 4, 1, 1); } }
+  });
+  // 艙口
+  if (F.hatch) {
+    const a = Math.round(F.hatch.x - cam.x), b = Math.round(F.hatch.y - cam.y);
+    if (!F.open) { block(F.hatch, '#6a3a5a', '#3a1d38', '#2a1430', 4); R(PAL.mag, a + 2, b + 3, 12, 1); R(PAL.mag, a + 7, b + 1, 2, 6); }
+    else { const ay = b - 14 + Math.round(Math.sin(time * 5) * 2); if (F.f === run.f) { R(PAL.cyan, a + 5, ay, 6, 1); R(PAL.cyan, a + 6, ay + 1, 4, 1); R(PAL.cyan, a + 7, ay + 2, 2, 1); } R(PAL.void, a, b, 16, SLAB); R(PAL.cyan, a, b - 1, 1, 1); R(PAL.cyan, a + 15, b - 1, 1, 1); if (Math.sin(time * 5) > 0) { R(PAL.cyan, a + 6, b + 3, 4, 1); R(PAL.cyan, a + 7, b + 5, 2, 1); } }
+  }
+  // 終端機
+  if (F.lock) {
+    const L = F.lock, a = Math.round(L.x - cam.x), b = Math.round(bot - cam.y);
+    block({ x: L.x - 5, y: bot - 14, w: 10, h: 14 }, '#4a5a99', '#232d5e', '#151c40', 3);
+    const sc = F.open ? PAL.green : L.pqc ? PAL.mag : L.vault ? PAL.amber : PAL.cyan;
+    R('#06081a', a - 4, b - 13, 8, 6); R(sc, a - 3, b - 12, 6, 4); if (!F.open && Math.sin(time * 8) > 0) R(PAL.white, a - 3 + ((time * 10) | 0) % 6, b - 11, 1, 2);
+    if (!F.open && L.prog > 0) { R('#200a14', a - 8, b - 20, 16, 2); R(PAL.amber, a - 8, b - 20, Math.round(16 * L.prog), 2); }
+  }
+  // 碎片
+  F.frags.forEach((fr) => { if (fr.taken) return; const a = Math.round(fr.x - cam.x), b = Math.round(fr.y - cam.y + Math.sin(time * 3 + fr.x) * 1.5); R(PAL.cyanD, a - 3, b - 3, 7, 7); R(PAL.cyan, a - 2, b - 2, 5, 5); R(PAL.white, a - 1, b - 1, 1, 1); pixText(String(fr.v), a, b - 10, PAL.cyan, true); });
+  F.qubits.forEach((q) => { if (q.taken) return; const a = Math.round(q.x - cam.x), b = Math.round(q.y - cam.y + Math.sin(time * 4) * 2); const r = 3 + Math.sin(time * 6) * 0.6; g.strokeStyle = PAL.mag; g.lineWidth = 1; g.beginPath(); g.ellipse(a + 0.5, b + 0.5, r + 3, 1.5, time, 0, 6.28); g.stroke(); g.beginPath(); g.ellipse(a + 0.5, b + 0.5, r + 3, 1.5, -time, 0, 6.28); g.stroke(); R(PAL.white, a - 1, b - 1, 3, 3); });
+  if (F.core && !F.core.taken) { const a = Math.round(F.core.x - cam.x), b = Math.round(F.core.y - cam.y); block({ x: F.core.x - 8, y: F.core.y + 4, w: 16, h: 12 }, '#4a5a99', '#232d5e', '#151c40', 3); const k = Math.sin(time * 3) * 2; R(PAL.cyan, a - 4, b - 6 + k, 8, 8); R(PAL.white, a - 2, b - 4 + k, 4, 4); }
+  // 雷射
+  F.lasers.forEach((lz) => { const a = Math.round(lz.x - cam.x), t1 = Math.round(slabY(F.f - 1) + SLAB - cam.y), t2 = Math.round(slabY(F.f) - cam.y); R('#3a1d38', a - 2, t1, 5, 3); R('#3a1d38', a - 2, t2 - 3, 5, 3); if (lz.on) { R(PAL.red, a, t1 + 3, 1, t2 - t1 - 6); } else if ((lz.t % lz.per) > lz.per * 0.85) { for (let y = t1 + 3; y < t2 - 3; y += 4) R(PAL.redD, a, y, 1, 2); } });
+  // 無人機
+  F.drones.forEach((d) => drawDrone(d, F));
+}
+function drawDrone(d, F) {
+  const a = Math.round(d.x - cam.x), b = Math.round(d.y - cam.y + (d.down ? 0 : Math.sin(time * 6 + d.x) * 1));
+  if (d.down) { R('#2a2f55', a - 6, b + 6, 12, 3); R('#151a35', a - 5, b + 9, 10, 1); if (Math.sin(time * 20) > 0.6) R(PAL.amber, a, b + 5, 1, 1); return; }
+  // 視野錐
+  const col = d.state === 'alert' || F.alarm ? 'rgba(255,75,92,0.22)' : d.state === 'sus' ? 'rgba(255,195,90,0.2)' : 'rgba(95,243,255,0.11)';
+  const range = F.alarm ? 80 : 58;
+  g.fillStyle = col; g.beginPath(); g.moveTo(a + d.dir * 4, b + 1); g.lineTo(a + d.dir * range, b + 1 - range * 0.45); g.lineTo(a + d.dir * range, b + 1 + range * 0.45); g.closePath(); g.fill();
+  // 本體（2.5D）
+  R('#11183a', a - 6, b - 3, 13, 1);
+  R('#3d4b85', a - 7, b - 2, 14, 2); R('#232d5e', a - 7, b, 14, 4); R('#151c40', a + 7, b - 1, 1, 5);
+  R('#7f95cf', a - 7, b - 2, 14, 1);
+  const eye = d.state === 'alert' || F.alarm ? PAL.red : d.state === 'sus' ? PAL.amber : PAL.cyan;
+  R(eye, a + d.dir * 4 - 1, b + 1, 3, 2); R(PAL.white, a + d.dir * 5, b + 1, 1, 1);
+  // 旋翼
+  const rw = Math.abs(Math.sin(time * 40)) * 5 + 1; R('#9fb3e8', a - 5 - rw / 2, b - 4, rw, 1); R('#9fb3e8', a + 5 - rw / 2, b - 4, rw, 1);
+  if (d.state === 'sus') pixText('?', a, b - 10, PAL.amber, true); if (d.state === 'alert') pixText('!', a, b - 10, PAL.red, true);
+}
+// 主角外框：先畫一圈亮邊，讓角色在黑暗中也有存在感
+function heroOutline() {
+  const a = Math.round(pl.x - cam.x), b = Math.round(pl.y - cam.y);
+  // 腳下的影子
+  g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(a - 1, b + pl.h, pl.w + 2, 1);
+  // 把主角畫到小畫布，做出一圈發光描邊
+  const cx0 = cam.x, cy0 = cam.y; hg.clearRect(0, 0, 32, 28);
+  g = hg; cam.x = pl.x - 12; cam.y = pl.y - 8; drawHero(true); g = g0; cam.x = cx0; cam.y = cy0;
+  tg.globalCompositeOperation = 'copy'; tg.drawImage(hc, 0, 0); tg.globalCompositeOperation = 'source-in';
+  tg.fillStyle = pl.lit ? '#ffc35a' : '#2fb8d8'; tg.fillRect(0, 0, 32, 28);
+  const ox = a - 12, oy = b - 8;
+  g.globalAlpha = pl.lit ? 0.9 : 0.7;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(tc, ox + dx, oy + dy);
+  g.globalAlpha = 1; g.drawImage(hc, ox, oy);
+}
+// 主角：兜帽駭客（逐像素繪製）
+function drawHero(inner) {
+  if (pl.inv > 0 && Math.floor(time * 20) % 2 && pl.dash <= 0) return;
+  const a = Math.round(pl.x - cam.x), b = Math.round(pl.y - cam.y), f = pl.face;
+  const runPh = Math.abs(pl.vx) > 10 && pl.ground ? Math.floor(time * 12) % 4 : -1;
+  const X = (dx) => (f > 0 ? a + dx : a + pl.w - 1 - dx);
+  const P = (c, dx, dy, w = 1, h = 1) => { for (let i = 0; i < w; i++) R(c, X(dx + i), b + dy, 1, h); };
+  // 衝刺殘影
+  if (pl.dash > 0) for (let k = 1; k <= 3; k++) { g.globalAlpha = 0.25 / k; R(PAL.cyan, a - f * k * 5, b + 2, 7, 10); } g.globalAlpha = 1;
+  // 圍巾
+  const sw = Math.sin(time * 10) * 1.5 + (Math.abs(pl.vx) > 10 ? 2 : 0);
+  P(PAL.scarf, -1, 6, 1, 1); P(PAL.scarf, -2, 6 + Math.round(sw * 0.3), 1, 1); P(PAL.scarf, -3, 7 + Math.round(sw * 0.5), 1, 1); P(PAL.magD, -4, 7 + Math.round(sw), 1, 1);
+  // 腿
+  const lg = [[0, 0], [1, -1], [0, 0], [-1, 1]][runPh < 0 ? 0 : runPh];
+  if (!pl.ground) { P(PAL.boot, 1, 11, 2, 2); P(PAL.boot, 4, 10, 2, 2); }
+  else if (pl.hack) { P(PAL.boot, 0, 12, 3, 1); P(PAL.boot, 4, 12, 3, 1); }
+  else { P(PAL.coat, 1 + lg[0], 10, 2, 2); P(PAL.boot, 1 + lg[0], 12, 2, 1); P(PAL.coat, 4 + lg[1], 10, 2, 2); P(PAL.boot, 4 + lg[1], 12, 2, 1); }
+  // 身體
+  const by = pl.hack ? 1 : 0;
+  P('#0c0f1d', 0, 4 + by, 7, 1); P(PAL.coat, 0, 5 + by, 7, 5); P(PAL.coatL, 1, 5 + by, 2, 5); P(PAL.scarf, 1, 5 + by, 5, 1);
+  // 手
+  if (pl.hack) { P(PAL.glove, 6, 7 + by, 2, 1); R(PAL.cyan, X(8), b + 4 + by, 1, 4); }
+  else { const sw2 = runPh >= 0 ? (runPh % 2 ? 1 : -1) : 0; P(PAL.glove, 6, 7 + sw2 + by, 1, 2); }
+  // 兜帽與面罩
+  P('#0c0f1d', 1, -1 + by, 5, 1); P(PAL.hood, 0, 0 + by, 7, 4); P(PAL.hoodL, 1, 0 + by, 3, 1); P(PAL.hood, 0, 4 + by, 2, 1);
+  P('#06081a', 3, 2 + by, 4, 2); P(PAL.visor, 4, 2 + by, 3, 1); P('#2fa8c8', 4, 3 + by, 2, 1);
+  // 在燈下時頭頂冒「被照亮」的小標記
+  if (pl.lit && curFloor().drones.some((d) => !d.down)) { R(PAL.amber, a + 3, b - 5, 1, 2); }
+}
+function drawLighting(F) {
+  // 黑暗層：整個畫面變暗，燈光、螢幕、雷射挖出亮區
+  dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, VW, VH);
+  const dark = run.phase === 'escape' ? 0.55 : 0.62;
+  dg.fillStyle = `rgba(2,3,10,${dark})`; dg.fillRect(0, 0, VW, VH);
+  dg.globalCompositeOperation = 'destination-out';
+  for (const G of [world.floors[run.f - 1], F, world.floors[run.f + 1]]) {
+    if (!G) continue;
+    const top = (G.f === 0 ? slabY(0) - 70 : slabY(G.f - 1) + SLAB) - cam.y, bot = slabY(G.f) - cam.y;
+    G.lamps.forEach((lm) => {
+      const a = lm.x - cam.x; const gr = dg.createLinearGradient(0, top, 0, bot); gr.addColorStop(0, 'rgba(0,0,0,0.95)'); gr.addColorStop(1, 'rgba(0,0,0,0.6)');
+      dg.fillStyle = gr; dg.beginPath(); dg.moveTo(a - 4, top + 2); dg.lineTo(a + 4, top + 2); dg.lineTo(a + 30, bot); dg.lineTo(a - 30, bot); dg.closePath(); dg.fill();
+    });
+    if (G.lock) soft(G.lock.x - cam.x, bot - 12, 18);
+    G.leaks.forEach((lk) => { if (!lk.done) soft(lk.x + lk.w / 2 - cam.x, bot - 2, 14); });
+    G.frags.forEach((fr) => { if (!fr.taken) soft(fr.x - cam.x, fr.y - cam.y, 10); });
+    G.qubits.forEach((q) => { if (!q.taken) soft(q.x - cam.x, q.y - cam.y, 12); });
+    if (G.core && !G.core.taken) soft(G.core.x - cam.x, G.core.y - cam.y, 26);
+  }
+  soft(pl.x + 3 - cam.x, pl.y + 3 - cam.y, 14, 0.55); // 面罩的微光
+  dg.globalCompositeOperation = 'source-over';
+  g.drawImage(dk, 0, 0);
+  // 光錐的顏色（加亮）
+  g.globalCompositeOperation = 'lighter';
+  for (const G of [world.floors[run.f - 1], F, world.floors[run.f + 1]]) {
+    if (!G) continue; const top = (G.f === 0 ? slabY(0) - 70 : slabY(G.f - 1) + SLAB) - cam.y, bot = slabY(G.f) - cam.y;
+    G.lamps.forEach((lm) => { const a = lm.x - cam.x; const gr = g.createLinearGradient(0, top, 0, bot); gr.addColorStop(0, 'rgba(255,195,90,0.18)'); gr.addColorStop(1, 'rgba(255,195,90,0.03)'); g.fillStyle = gr; g.beginPath(); g.moveTo(a - 4, top + 2); g.lineTo(a + 4, top + 2); g.lineTo(a + 30, bot); g.lineTo(a - 30, bot); g.closePath(); g.fill(); });
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+function soft(a, b, r, k = 0.9) { const gr = dg.createRadialGradient(a, b, 0, a, b, r); gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = gr; dg.fillRect(a - r, b - r, r * 2, r * 2); }
+function drawShaft() {
+  const top = slabY(0) - 40, bot = slabY(NFLOOR) + SLAB;
+  const a = Math.round(SHX - cam.x), b = Math.round(top - cam.y);
+  g.fillStyle = '#0b1028'; g.fillRect(a, b, SHW, bot - top);
+  for (let y = Math.floor(top / 12) * 12; y < bot; y += 12) R('#141b3d', a, Math.round(y - cam.y), SHW, 1);
+  R('#1d2850', a - 3, b, 3, bot - top); R('#1d2850', a + SHW, b, 3, bot - top);
+  world.shaftLedges.forEach((s) => { if (s.kind === 'ledge') block(s, s.exit ? '#7fe0a0' : PAL.topL, PAL.front, PAL.side, 3); else { const aa = Math.round(s.x - cam.x), bb = Math.round(s.y - cam.y); R('#3a1d38', aa - 2, bb - 1, 2, 3); R('#3a1d38', aa + s.w, bb - 1, 2, 3); if (s.on) R(PAL.red, aa, bb, s.w, 1); } });
+  // 防火牆
+  const fy = Math.round(world.fwY - cam.y);
+  if (fy < VH + 10) {
+    const gr = g.createLinearGradient(0, fy - 20, 0, fy + 10); gr.addColorStop(0, 'rgba(255,75,92,0)'); gr.addColorStop(1, 'rgba(255,75,92,0.85)');
+    g.fillStyle = gr; g.fillRect(a, fy - 20, SHW, 30); R(PAL.red, a, fy + 10, SHW, VH);
+    for (let i = 0; i < SHW; i += 3) { const hgt = 2 + Math.abs(Math.sin(time * 8 + i * 0.7)) * 6; R('#ff8a6a', a + i, fy - hgt, 2, hgt); }
+    for (let i = 0; i < 6; i++) pixText(['0x', 'FF', 'DENY', '403', 'TRACE', 'RST'][(i + Math.floor(time * 3)) % 6], a + 10 + i * 11, fy + 16 + (i % 2) * 8, '#ffd0c4', true);
+  }
+}
+// 前景：電纜剪影（視差 1.3，增加縱深）
+function drawFg() {
+  const p = cam.x * 1.3, q = cam.y * 1.3;
+  for (let i = -1; i < VW / 70 + 2; i++) {
+    const bx = Math.floor(i * 70 - (p % 70)), col = Math.floor(p / 70) + i;
+    if (Math.abs(Math.sin(col * 7.1)) < 0.45) continue;
+    g.strokeStyle = '#020309'; g.lineWidth = 3; g.beginPath();
+    const y0 = -((q * 0.2) % 40); g.moveTo(bx, y0 - 10); g.bezierCurveTo(bx + 10, y0 + 60, bx + 30, y0 + 40, bx + 26, y0 + VH + 20); g.stroke();
+    g.fillStyle = '#020309'; g.fillRect(bx + 20, Math.round(VH - 18), 16, 18);
+  }
+}
+// 3×5 像素字
+const FONT3 = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111', '?': '111001011000010', '!': '010010010000010', 'x': '000101010101000', 'D': '110101101101110', 'E': '111100111100111', 'N': '101111111111101', 'Y': '101101010010010', 'F': '111100111100100', 'R': '110101110101101', 'S': '111100111001111', 'T': '111010010010010', 'A': '010101111101101', 'C': '111100100100111' };
+function pixText(s, cx, cy, col, center) {
+  const w = s.length * 4 - 1; let x0 = center ? Math.round(cx - w / 2) : cx;
+  for (const ch of s) { const m = FONT3[ch]; if (m) for (let i = 0; i < 15; i++) if (m[i] === '1') R(col, x0 + (i % 3), cy + ((i / 3) | 0), 1, 1); x0 += 4; }
+}
+function fxBurst(px, py, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 20 + Math.random() * 60; fx.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 0.4 + Math.random() * 0.5, col }); } }
+
+function drawWorld() {
+  g.save();
+  const sx = shake > 0 ? Math.round((Math.random() - 0.5) * 4 * shake) : 0, sy = shake > 0 ? Math.round((Math.random() - 0.5) * 4 * shake) : 0;
+  g.translate(sx, sy);
+  drawBg();
+  const F = curFloor();
+  // 下一層若已生成就一起畫（從艙口看下去）
+  for (const G of [world.floors[run.f - 1], F, world.floors[run.f + 1]]) if (G && G !== F) drawFloor(G);
+  drawFloor(F);
+  if (run.phase === 'escape') drawShaft();
+  bullets.forEach((b) => R(PAL.red, b.x - cam.x - 1, b.y - cam.y, 3, 1));
+  drawLighting(F);
+  heroOutline();
+  // 發光點（在黑暗之上）
+  fx.forEach((p) => R(p.col, p.x - cam.x, p.y - cam.y, 1, 1));
+  const px = Math.round(pl.x - cam.x), py = Math.round(pl.y - cam.y);
+  if (!(pl.inv > 0 && Math.floor(time * 20) % 2)) { const vx = pl.face > 0 ? px + 4 : px; R(PAL.visor, vx, py + 2 + (pl.hack ? 1 : 0), 3, 1); }
+  F.drones.forEach((d) => { if (!d.down) R(d.state === 'alert' || F.alarm ? PAL.red : d.state === 'sus' ? PAL.amber : PAL.cyan, Math.round(d.x - cam.x) + d.dir * 4 - 1, Math.round(d.y - cam.y) + 1, 3, 2); });
+  if (run.phase === 'escape') drawShaftGlow();
+  drawFg();
+  g.restore();
+}
+function drawShaftGlow() { const fy = Math.round(world.fwY - cam.y); g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(0, fy - 50, 0, fy); gr.addColorStop(0, 'rgba(255,60,80,0)'); gr.addColorStop(1, 'rgba(255,60,80,0.35)'); g.fillStyle = gr; g.fillRect(Math.round(SHX - cam.x), fy - 50, SHW, 50); g.globalCompositeOperation = 'source-over'; }
+
+/* ---------- 介面（原生解析度） ---------- */
+const MONO = (s, w = 700) => `${w} ${Math.round(s)}px "SF Mono", ui-monospace, Menlo, Consolas, "Noto Sans TC", monospace`;
+const SANS = (s, w = 700) => `${w} ${Math.round(s)}px "Avenir Next", "Segoe UI", system-ui, -apple-system, "Noto Sans TC", sans-serif`;
+let btns = [];
+function rr(a, b, w, h, r) { x.beginPath(); x.roundRect(a, b, w, h, r); }
+function pbtn(id, label, cx, cy, w, h, opt = {}) {
+  btns.push({ id, x: cx - w / 2, y: cy - h / 2, w, h, hold: opt.hold, disabled: opt.disabled });
+  const on = opt.on, dis = opt.disabled;
+  x.fillStyle = dis ? 'rgba(255,255,255,0.04)' : on ? (opt.col || '#5ff3ff') : 'rgba(95,243,255,0.1)';
+  rr(cx - w / 2, cy - h / 2, w, h, 6 * U); x.fill();
+  x.strokeStyle = dis ? 'rgba(255,255,255,0.12)' : opt.col || 'rgba(95,243,255,0.6)'; x.lineWidth = 2 * U; x.stroke();
+  x.fillStyle = on ? '#05060d' : dis ? 'rgba(255,255,255,0.3)' : opt.col || '#cffaff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = opt.font || MONO(opt.size || 16 * U); x.fillText(label, cx, cy - (opt.sub ? 7 * U : 0) + 1);
+  if (opt.sub) { x.font = SANS(9.5 * U, 600); x.fillStyle = dis ? 'rgba(255,255,255,0.3)' : 'rgba(207,250,255,0.7)'; x.fillText(opt.sub, cx, cy + 9 * U); }
+  x.textBaseline = 'alphabetic';
+}
+function hudTop() {
+  // 疊在遊戲畫面上方的資訊
+  const F = curFloor(), pad = 8 * U, top = VY + 6 * U;
+  x.textAlign = 'left'; x.font = MONO(11 * U); x.fillStyle = '#cffaff';
+  const fl = run.phase === 'escape' ? tr('shaft') : run.f === 0 ? tr('roof') : run.f === NFLOOR ? tr('vault') : tr('floor', { n: run.f });
+  x.fillText(fl, VX + pad, top + 10 * U);
+  for (let i = 0; i < 3; i++) { x.fillStyle = i < pl.hp ? '#ff3e8a' : 'rgba(255,255,255,0.15)'; x.fillRect(VX + pad + i * 12 * U, top + 16 * U, 9 * U, 6 * U); }
+  // 警戒
+  const aw = 60 * U, ax = VX + SC * VW - pad - aw;
+  x.font = MONO(10 * U); x.textAlign = 'right'; x.fillStyle = F.alarm ? '#ff4b5c' : '#cffaff'; x.fillText(F.alarm ? tr('alarm') : tr('alert'), VX + SC * VW - pad, top + 10 * U);
+  x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(ax, top + 16 * U, aw, 5 * U);
+  x.fillStyle = F.alarm ? '#ff4b5c' : F.alert > 0.5 ? '#ffc35a' : '#5ff3ff'; x.fillRect(ax, top + 16 * U, aw * (F.alarm ? 1 : F.alert), 5 * U);
+  // 量子電荷與竊聽
+  x.textAlign = 'left'; x.font = MONO(10 * U); x.fillStyle = '#ff9fd0'; x.fillText('Q×' + run.qubits, VX + pad, top + 36 * U);
+  x.fillStyle = '#9dffbf'; x.fillText('LEAK ' + run.leaks + '/2', VX + pad + 42 * U, top + 36 * U);
+  x.fillStyle = '#cffaff'; x.fillText(fmt(run.t), VX + pad + 104 * U, top + 36 * U);
+}
+function fmt(t) { return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; }
+function panel() {
+  btns = [];
+  const top = PORT ? VY + SC * VH : H - 150 * U, ph = PORT ? H - top : 150 * U;
+  if (PORT) { x.fillStyle = '#070912'; x.fillRect(0, top, W, ph); x.fillStyle = '#5ff3ff'; x.fillRect(0, top, W, 1 * U); }
+  const F = curFloor(), L = F.lock, atT = L && !F.open && atTerminal();
+  // 鎖的工具列
+  if (atT) {
+    const ty = top + (PORT ? -118 * U : -64 * U);
+    x.fillStyle = 'rgba(5,6,13,0.88)'; x.fillRect(PORT ? 0 : VX, ty - 18 * U, PORT ? W : SC * VW, PORT ? 128 * U : 76 * U);
+    x.font = MONO(11 * U); x.fillStyle = L.pqc ? '#ff9fd0' : L.vault ? '#ffd28a' : '#cffaff'; x.textAlign = 'center';
+    x.fillText(L.vault && !L.pqc ? `${tr('lockVault')} · RSA-${L.bits}` : L.pqc ? tr('lockPQC') : tr('lockRSA', { b: L.bits, n: L.N }), W / 2, ty);
+    const grid = PORT, bw = grid ? (W - 36 * U) / 2 : Math.min((W - 40 * U) / 4, 150 * U), bh = grid ? 44 * U : 48 * U, by = ty + 32 * U;
+    const fr = F.frags, haveF = fr.length && fr.every((f) => f.taken);
+    const opts = [
+      ['brute', tr('brute'), tr('bruteD'), false, '#ffc35a', true],
+      ['factor', tr('factor'), L.pqc ? tr('shorNo') : haveF ? tr('factorOk', { p: L.p, q: L.q }) : tr('factorD'), L.pqc || !haveF, '#5ff3ff', false],
+      ['shor', tr('shor'), L.pqc ? tr('shorNo') : run.qubits > 0 ? tr('shorD') : tr('noQ'), L.pqc || run.qubits <= 0, '#ff3e8a', false],
+      ['leak', tr('leak'), run.leaks >= 2 ? tr('leakOk') : tr('leakD', { n: run.leaks }), run.leaks <= 0, '#6dff9e', false],
+    ];
+    opts.forEach((o, i) => { const cx = grid ? W / 2 + (i % 2 - 0.5) * (bw + 8 * U) : W / 2 + (i - 1.5) * (bw + 6 * U), cy = grid ? by + Math.floor(i / 2) * (bh + 8 * U) : by; pbtn('tool_' + o[0], o[1], cx, cy, bw, bh, { sub: o[2], disabled: o[3], col: o[4], hold: o[5], on: o[0] === 'brute' && (hackHold || input.a), size: 13 * U, font: SANS(13 * U, 800) }); });
+  }
+  // 控制鍵
+  const cy = PORT ? H - 66 * U : H - 52 * U, r = 30 * U;
+  pbtn('l', '◀', 46 * U, cy, r * 2, r * 2, { hold: true, on: input.l, size: 22 * U });
+  pbtn('r', '▶', 46 * U + r * 2 + 12 * U, cy, r * 2, r * 2, { hold: true, on: input.r, size: 22 * U });
+  pbtn('j', tr('jump'), W - 50 * U, cy - 8 * U, r * 2.2, r * 2.2, { hold: true, on: input.j, size: 15 * U, col: '#5ff3ff' });
+  pbtn('d', tr('dash'), W - 50 * U - r * 2.5, cy + 14 * U, r * 1.5, r * 1.5, { hold: true, on: input.d, size: 13 * U, col: '#ff9fd0', disabled: pl.dashCd > 0 });
+  if (!PORT || !atT) { /* 留空 */ }
+}
+function drawTitle() {
+  // 背景：慢慢下沉穿過樓層的畫面
+  if (!world) { seed = 7; newWorld(); for (let f = 1; f <= 3; f++) genFloor(f); world.floors.forEach((F) => F && (F.open = true)); run = { f: 1, phase: 'infil' }; }
+  cam.x = 40 + Math.sin(time * 0.2) * 40; cam.y = slabY(1) - VH * 0.6 + Math.sin(time * 0.15) * 30; run.f = 1;
+  world.floors[1].drones.forEach((d) => { d.x += d.dir * 10 / 60; if (d.x < d.minX || d.x > d.maxX) d.dir *= -1; });
+  pl.x = -100;
+  drawWorld();
+  blit();
+  x.fillStyle = 'rgba(5,6,13,0.55)'; x.fillRect(0, 0, W, H);
+  btns = []; x.textAlign = 'center';
+  const cy = H * 0.25;
+  x.font = MONO(15 * U, 800); x.fillStyle = '#ff3e8a'; x.fillText('Q:', W / 2, cy - 34 * U);
+  x.font = MONO(44 * U, 800); x.fillStyle = '#5ff3ff'; x.save(); x.shadowColor = '#5ff3ff'; x.shadowBlur = 16 * U; x.fillText('BREAKPOINT', W / 2, cy); x.restore();
+  x.font = SANS(15 * U, 600); x.fillStyle = '#cffaff'; x.fillText(tr('sub'), W / 2, cy + 30 * U);
+  pbtn('start', tr('start'), W / 2, H * 0.68, 220 * U, 54 * U, { on: true, size: 18 * U, font: SANS(18 * U, 800) });
+  const best = Math.max(save.best, hostBest); if (best) { x.font = MONO(12 * U, 600); x.fillStyle = 'rgba(207,250,255,0.7)'; x.fillText(tr('best', { n: best }), W / 2, H * 0.68 + 46 * U); }
+  pbtn('sound', save.sound ? '♪' : '×', 34 * U, H - 34 * U, 42 * U, 42 * U, {});
+}
+function drawOver() {
+  const k = clamp(run.overT / 0.6, 0, 1); x.fillStyle = `rgba(5,6,13,${0.86 * k})`; x.fillRect(0, 0, W, H); x.globalAlpha = k; btns = [];
+  const LC = PORT ? W / 2 : W * 0.3, RC = PORT ? W / 2 : W * 0.7;
+  x.textAlign = 'center'; let y = H * (PORT ? 0.12 : 0.14);
+  x.font = MONO(34 * U, 800); x.fillStyle = run.result ? '#6dff9e' : '#ff4b5c'; x.fillText(run.result ? tr('win') : tr('lose'), LC, y); y += 44 * U;
+  const rows = [['sc_data', run.sc.data], ['sc_floors', run.sc.floors], ['sc_stealth', run.sc.stealth], ['sc_frag', run.sc.frag], ['sc_down', run.sc.down], ['sc_time', run.sc.time], ['sc_hits', run.sc.hits]].filter((r) => r[1]);
+  x.font = MONO(13 * U, 600);
+  rows.forEach(([k2, v], i) => { const kk = clamp((run.overT - 0.4 - i * 0.15) / 0.2, 0, 1); x.globalAlpha = k * kk; x.textAlign = 'left'; x.fillStyle = '#cffaff'; x.fillText(tr(k2), LC - 120 * U, y); x.textAlign = 'right'; x.fillStyle = v < 0 ? '#ff8a9a' : '#ffffff'; x.fillText((v > 0 ? '+' : '') + v, LC + 120 * U, y); y += 22 * U; });
+  x.globalAlpha = k; y += 10 * U;
+  x.textAlign = 'center'; x.font = MONO(14 * U, 700); x.fillStyle = '#5ff3ff'; x.fillText(tr('total'), LC, y); y += 40 * U;
+  x.font = MONO(40 * U, 800); x.fillStyle = '#fff'; x.fillText(run.score, LC, y); y += 24 * U;
+  if (run.newBest) { x.font = MONO(13 * U, 800); x.fillStyle = '#ff9fd0'; x.fillText(tr('newBest'), LC, y); } y += 30 * U;
+  if (!PORT) y = H * 0.22;
+  x.font = SANS(13.5 * U, 500); x.fillStyle = 'rgba(207,250,255,0.85)';
+  for (const key of ['learn1', 'learn2']) { y = wrapText(tr(key), RC, y, PORT ? Math.min(W - 50 * U, 420 * U) : W * 0.36, 19 * U) + 28 * U; }
+  if (run.overT > 1) pbtn('again', tr('again'), RC, Math.min(H - 46 * U, y + 10 * U), 210 * U, 50 * U, { on: true, size: 17 * U, font: SANS(17 * U, 800) });
+  x.globalAlpha = 1;
+}
+function wrapText(text, cx, y, maxW, lh) { const cjk = /[　-鿿]/.test(text), toks = cjk ? Array.from(text) : text.split(/(\s+)/); let line = '', yy = y; for (const w2 of toks) { const t2 = line + w2; if (x.measureText(t2).width > maxW && line.trim()) { x.fillText(line.trim(), cx, yy); yy += lh; line = w2.trim() ? w2 : ''; } else line = t2; } if (line.trim()) x.fillText(line.trim(), cx, yy); return yy; }
+function blit() {
+  x.setTransform(DPR, 0, 0, DPR, 0, 0); x.fillStyle = '#05060d'; x.fillRect(0, 0, W, H);
+  x.imageSmoothingEnabled = false; x.drawImage(lc, VX, VY, SC * VW, SC * VH);
+  // 掃描線
+  x.fillStyle = 'rgba(0,0,0,0.12)'; for (let yy = VY; yy < VY + SC * VH; yy += Math.max(2, SC)) x.fillRect(VX, yy, SC * VW, Math.max(1, SC / 3));
+}
+function render() {
+  x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (scene === 'title') { drawTitle(); return; }
+  drawWorld(); blit();
+  if (window.__cover) { x.textAlign = 'left'; x.font = MONO(16 * U, 800); x.fillStyle = '#ff3e8a'; x.fillText('Q:', 22 * U, H - 92 * U); x.font = MONO(46 * U, 800); x.fillStyle = '#5ff3ff'; x.save(); x.shadowColor = '#5ff3ff'; x.shadowBlur = 14 * U; x.fillText('BREAKPOINT', 20 * U, H - 46 * U); x.restore(); x.font = SANS(15 * U, 600); x.fillStyle = '#cffaff'; x.fillText('Break the keys. Steal the data. Get out.', 22 * U, H - 20 * U); return; }
+  hudTop();
+  // 橫幅（樓層＋防禦日誌）
+  if (banner) {
+    const a = Math.min(1, banner.t * 3, (3.2 - banner.t) * 2); x.globalAlpha = a;
+    const by = VY + SC * VH * 0.3; x.fillStyle = 'rgba(5,6,13,0.8)'; x.fillRect(VX, by - 30 * U, SC * VW, (banner.sub ? 40 + banner.sub.length * 32 : 40) * U);
+    x.textAlign = 'center'; x.font = MONO(18 * U, 800); x.fillStyle = '#5ff3ff'; x.fillText(banner.text, W / 2, by - 4 * U);
+    if (banner.sub) { x.font = MONO(10 * U, 700); x.fillStyle = '#ff9fd0'; x.fillText(banner.text === tr('data') ? '' : tr('defense'), W / 2, by + 12 * U); x.font = SANS(11.5 * U, 600); x.fillStyle = '#ffd0e6'; let yy2 = by + 26 * U; banner.sub.forEach((s2) => { yy2 = wrapText(s2, W / 2, yy2, SC * VW - 24 * U, 15 * U) + 16 * U; }); }
+    x.globalAlpha = 1;
+  }
+  if (tip && !atTerminal()) { const a = Math.min(1, tip.t * 2, (6 - tip.t)); x.globalAlpha = a; x.fillStyle = 'rgba(5,6,13,0.85)'; const ty = VY + SC * VH - 52 * U; x.fillRect(VX + 8 * U, ty - 16 * U, SC * VW - 16 * U, 44 * U); x.font = SANS(12.5 * U, 600); x.fillStyle = '#cffaff'; x.textAlign = 'center'; wrapText(tr(tip.k), W / 2, ty, SC * VW - 30 * U, 17 * U); x.globalAlpha = 1; }
+  panel();
+  if (run.over) drawOver();
+}
+
+/* ---------- 輸入 ---------- */
+const touches = new Map();
+function hitBtn(px, py) { for (const b of btns) if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return b; return null; }
+function setHold(id, v) {
+  if (id === 'l' || id === 'r' || id === 'j' || id === 'd') input[id] = v;
+  else if (id === 'tool_brute') hackHold = v;
+}
+function act(id) {
+  audio();
+  if (id === 'start' || id === 'again') startRun();
+  else if (id === 'sound') { save.sound = !save.sound; if (master) master.gain.value = save.sound ? 0.5 : 0; persist(); }
+  else if (id.startsWith('tool_')) useTool(id.slice(5));
+}
+cv.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); audio(); cv.setPointerCapture?.(e.pointerId);
+  const b = hitBtn(e.clientX, e.clientY);
+  if (scene === 'play' && run.over) { if (b && run.overT > 1) act(b.id); return; }
+  if (!b) { if (scene === 'play' && e.clientY < VY + SC * VH) { touches.set(e.pointerId, 'j'); setHold('j', 1); } return; }
+  if (b.disabled) return;
+  if (b.hold) { touches.set(e.pointerId, b.id); setHold(b.id, 1); } else act(b.id);
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!touches.has(e.pointerId)) return; const cur = touches.get(e.pointerId); const b = hitBtn(e.clientX, e.clientY);
+  if (b && b.hold && b.id !== cur && (b.id === 'l' || b.id === 'r') && (cur === 'l' || cur === 'r')) { setHold(cur, 0); touches.set(e.pointerId, b.id); setHold(b.id, 1); }
+});
+function rel(e) { const id = touches.get(e.pointerId); if (id) { setHold(id, 0); touches.delete(e.pointerId); } }
+cv.addEventListener('pointerup', rel); cv.addEventListener('pointercancel', rel);
+const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'j', ArrowUp: 'j', KeyW: 'j', KeyK: 'j', ShiftLeft: 'd', KeyJ: 'd', KeyX: 'd', KeyE: 'a', ArrowDown: 'a', KeyS: 'a' };
+addEventListener('keydown', (e) => {
+  if (scene !== 'play' || run.over) { if (e.code === 'Space' || e.code === 'Enter') act(scene === 'title' ? 'start' : run.overT > 1 ? 'again' : ''); return; }
+  const k = KEYS[e.code]; if (k) { e.preventDefault(); input[k] = 1; }
+  if (e.code === 'Digit1') hackHold = 1; if (e.code === 'Digit2') useTool('factor'); if (e.code === 'Digit3') useTool('shor'); if (e.code === 'Digit4') useTool('leak');
+});
+addEventListener('keyup', (e) => { const k = KEYS[e.code]; if (k) input[k] = 0; if (e.code === 'Digit1') hackHold = 0; });
+addEventListener('blur', () => { input = { l: 0, r: 0, j: 0, d: 0, a: 0 }; hackHold = 0; });
+
+/* ---------- 主迴圈 ---------- */
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; if (!window.__pause) { update(dt); render(); } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+window.__qb = { get run() { return run; }, get pl() { return pl; }, get world() { return world; }, get scene() { return scene; }, startRun, update, render, useTool, enterFloor, genFloor, takeData, endRun, set input(v) { input = v; }, get input() { return input; }, slabY, curFloor, openLock, set hack(v) { hackHold = v; }, act };
+</script>
+</body>
+</html>

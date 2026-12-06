@@ -1,0 +1,30 @@
+{
+  "id": "2026-12-06-q-breakpoint",
+  "title": { "en": "Q: BREAKPOINT", "zh": "Q：破解點" },
+  "description": {
+    "en": "A pixel stealth-action heist down a data tower. Every floor is sealed by an encryption lock: brute-force it (slow and loud), steal its prime factors p and q, burn a rare qubit for an instant quantum break, or eavesdrop on its power line. The defense AI learns from what you use, and a quantum attack makes it switch to post-quantum crypto. Grab the vault data and climb the escape shaft before the firewall catches you.",
+    "zh": "沿著資料高塔往下潛入的像素潛行動作。每層都被一把加密鎖封住：暴力破解（又慢又吵）、偷走它的質因數 p 和 q、燒掉稀有的量子電荷瞬間破解，或在電源線旁竊聽。防禦 AI 會針對你的手段演化，一用量子攻擊，它就全面改用後量子密碼。拿到金庫資料後，趕在防火牆追上之前爬出逃生井。"
+  },
+  "date": "2026-12-06",
+  "tags": ["action", "platformer", "strategy", "survival"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": { "en": "◀ ▶ move, JUMP (or tap the screen), DASH; at a terminal pick an attack (keyboard: arrows/A D, Space, Shift, 1–4)", "zh": "◀ ▶ 移動、跳（或點畫面）、衝刺；在終端機前選擇攻擊方式（鍵盤：方向鍵或 A D、空白鍵、Shift、1–4）" },
+  "orientation": "portrait",
+  "scoreLabel": { "en": "Best haul", "zh": "最高收穫" },
+  "scoreUnit": { "en": "credits", "zh": "點" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "vault", "name": { "en": "Inside the Vault", "zh": "進入金庫" }, "desc": { "en": "Grab the vault data", "zh": "拿到金庫資料" }, "icon": "💾" },
+    { "id": "escape", "name": { "en": "Extracted", "zh": "成功撤離" }, "desc": { "en": "Escape with the data", "zh": "帶著資料逃出去" }, "icon": "🚁" },
+    { "id": "shor", "name": { "en": "Shor's Shortcut", "zh": "Shor 捷徑" }, "desc": { "en": "Break a lock with a quantum attack", "zh": "用量子攻擊破解一把鎖" }, "icon": "⚛️" },
+    { "id": "pqc", "name": { "en": "Post-Quantum Thief", "zh": "後量子盜賊" }, "desc": { "en": "Open a lattice lock without brute force", "zh": "不靠暴力破解打開晶格鎖" }, "icon": "🔐" },
+    { "id": "classical", "name": { "en": "Classical Only", "zh": "純古典" }, "desc": { "en": "Escape without ever using a qubit", "zh": "完全不用量子電荷就逃出去" }, "icon": "🧮" },
+    { "id": "silent", "name": { "en": "Ghost Protocol", "zh": "幽靈協定" }, "desc": { "en": "Escape without triggering an alarm", "zh": "一次警報都沒觸發就逃出去" }, "icon": "👻" },
+    { "id": "ghost", "name": { "en": "Lights Out", "zh": "熄燈" }, "desc": { "en": "Take down 5 drones in one run", "zh": "一局撂倒 5 台無人機" }, "icon": "🔦" },
+    { "id": "clean", "name": { "en": "Untouched", "zh": "毫髮無傷" }, "desc": { "en": "Escape without taking damage", "zh": "不受任何傷害逃出去" }, "icon": "🛡️" }
+  ],
+  "video": "",
+  "sdk": 1
+}

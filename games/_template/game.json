@@ -1,0 +1,20 @@
+{
+  "id": "YYYY-MM-DD-your-game",
+  "title": { "en": "Game Title", "zh": "遊戲名稱" },
+  "description": { "en": "One or two sentences about how to play.", "zh": "一兩句話說明玩法。" },
+  "date": "YYYY-MM-DD",
+  "tags": ["casual"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.svg",
+  "controls": { "en": "Tap the screen or press Space", "zh": "點擊畫面或按空白鍵" },
+  "orientation": "landscape",
+  "scoreLabel": { "en": "High score", "zh": "最高分" },
+  "scoreUnit": { "en": "pts", "zh": "分" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "first-clear", "name": { "en": "First Clear", "zh": "第一次過關" }, "desc": { "en": "Finish a round", "zh": "完成一局" }, "icon": "🏅" }
+  ],
+  "video": "",
+  "sdk": 1
+}

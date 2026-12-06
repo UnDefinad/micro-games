@@ -1,0 +1,5 @@
+# 由 GitHub Actions 自動產生，不要提交（避免每天上傳遊戲時互相衝突）
+catalog.json
+node_modules/
+.DS_Store
+Thumbs.db

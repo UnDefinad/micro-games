@@ -1,0 +1,150 @@
+{
+  "id": "2026-12-06-photo-arcade",
+  "title": {
+    "en": "Photo Arcade",
+    "zh": "照片街機"
+  },
+  "description": {
+    "en": "Turn any photo into a game you play on top of it. The game reads your photo, cuts out the objects in it as stickers and fills in the gaps behind them. Give each piece a role (platform, hazard, bouncy, gem, critter, or even the hero), move, copy, resize and flip them, then play: in Run you jump across the objects themselves, Smash turns the whole photo into a brick wall. Finish it off with a CRT, VHS, Film, Noir, Synthwave or Thermal filter. Your photo never leaves your device.",
+    "zh": "把任何照片變成在照片上玩的遊戲。遊戲會讀取照片，把裡面的物件剪成貼紙，並把物件後面的空洞補起來。替每個元素指定角色（平台、危險、彈跳、寶石、小怪，甚至主角），自由移動、複製、縮放、翻轉，然後開玩：「跑跳」直接站在照片裡的物件上跳來跳去，「打磚」把整張照片變成磚牆。最後再套上 CRT、VHS、底片、黑白、合成波或熱像濾鏡。照片只在你的裝置上處理，不會上傳。"
+  },
+  "date": "2026-12-06",
+  "tags": [
+    "tool",
+    "creative",
+    "platformer",
+    "breakout",
+    "photo"
+  ],
+  "author": {
+    "name": "HSU"
+  },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": {
+    "en": "Tap pieces to edit them, drag to move. Run: ◀ ▶ and ⤒ (keyboard: arrows/A D, Space). Smash: drag anywhere to move the paddle, tap to launch",
+    "zh": "點元素編輯、拖曳移動。跑跳：◀ ▶ 與 ⤒（鍵盤：方向鍵或 A D、空白鍵）。打磚：在任何地方拖曳移動擋板，點一下發球"
+  },
+  "orientation": "portrait",
+  "scoreLabel": {
+    "en": "Best score",
+    "zh": "最高分"
+  },
+  "scoreUnit": {
+    "en": "pts",
+    "zh": "分"
+  },
+  "scoreOrder": "desc",
+  "achievements": [
+    {
+      "id": "upload",
+      "name": {
+        "en": "Your Own World",
+        "zh": "自己的世界"
+      },
+      "desc": {
+        "en": "Play with one of your own photos",
+        "zh": "用自己的照片來玩"
+      },
+      "icon": "📷"
+    },
+    {
+      "id": "builder",
+      "name": {
+        "en": "Set Designer",
+        "zh": "場景設計師"
+      },
+      "desc": {
+        "en": "Move or copy 3 pieces",
+        "zh": "移動或複製 3 個元素"
+      },
+      "icon": "🧩"
+    },
+    {
+      "id": "filters",
+      "name": {
+        "en": "Through Every Lens",
+        "zh": "所有鏡頭"
+      },
+      "desc": {
+        "en": "Try every filter",
+        "zh": "試過所有濾鏡"
+      },
+      "icon": "📺"
+    },
+    {
+      "id": "run",
+      "name": {
+        "en": "Photo Finish",
+        "zh": "照片破關"
+      },
+      "desc": {
+        "en": "Collect every gem in Run",
+        "zh": "在跑跳模式收集所有寶石"
+      },
+      "icon": "💎"
+    },
+    {
+      "id": "clean",
+      "name": {
+        "en": "Untouched",
+        "zh": "毫髮無傷"
+      },
+      "desc": {
+        "en": "Clear Run without getting hurt",
+        "zh": "跑跳模式一次都沒受傷就破關"
+      },
+      "icon": "✨"
+    },
+    {
+      "id": "stomp",
+      "name": {
+        "en": "Pest Control",
+        "zh": "除蟲專家"
+      },
+      "desc": {
+        "en": "Stomp 5 critters",
+        "zh": "踩扁 5 隻小怪"
+      },
+      "icon": "👟"
+    },
+    {
+      "id": "smash",
+      "name": {
+        "en": "Wall Breaker",
+        "zh": "破牆者"
+      },
+      "desc": {
+        "en": "Clear a whole wall in Smash",
+        "zh": "在打磚模式清空整面牆"
+      },
+      "icon": "🧱"
+    },
+    {
+      "id": "freed",
+      "name": {
+        "en": "Set Them Free",
+        "zh": "解放元素"
+      },
+      "desc": {
+        "en": "Catch 3 freed pieces in one Smash game",
+        "zh": "一場打磚接住 3 個掉下來的元素"
+      },
+      "icon": "🪂"
+    },
+    {
+      "id": "s3000",
+      "name": {
+        "en": "High Score",
+        "zh": "高分"
+      },
+      "desc": {
+        "en": "Score 3000 in one game",
+        "zh": "單場拿到 3000 分"
+      },
+      "icon": "🏆"
+    }
+  ],
+  "video": "",
+  "sdk": 1
+}

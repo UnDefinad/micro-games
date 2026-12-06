@@ -1,0 +1,30 @@
+{
+  "id": "2026-12-06-riemann-atlas",
+  "title": { "en": "Riemann's Atlas", "zh": "黎曼地圖" },
+  "description": {
+    "en": "A playable guide to the Riemann Hypothesis. Sieve out the primes, explore the real map of the zeta function with a brass lens, and hunt for the points where it vanishes. Every zero you find adds a wave that bends a smooth curve into the staircase of the primes. Then discover the line they all sit on, and see what would happen if one didn't.",
+    "zh": "用玩的認識黎曼猜想。親手篩出質數，拿著黃銅透鏡探索真正的 ζ 函數地圖，找出它等於零的點。每找到一個零點，就多一道波，把平滑的曲線一步步彎成質數的階梯。最後你會發現它們全都排在同一條線上，也會看到如果有一個不在線上會發生什麼事。"
+  },
+  "date": "2026-12-06",
+  "tags": ["math", "puzzle", "brain-teaser", "casual"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": { "en": "Tap to sieve; drag anywhere to move the lens and listen for the hum to go quiet", "zh": "點擊篩數字；在畫面上拖曳移動透鏡，聽嗡嗡聲變安靜的地方" },
+  "orientation": "portrait",
+  "scoreLabel": { "en": "Most zeros verified", "zh": "最多驗證零點" },
+  "scoreUnit": { "en": "zeros", "zh": "個零點" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "sieve", "name": { "en": "Eratosthenes", "zh": "埃拉托斯特尼" }, "desc": { "en": "Sieve out the primes up to 61", "zh": "篩出 61 以內的質數" }, "icon": "🧮" },
+    { "id": "first", "name": { "en": "½ + 14.13i", "zh": "½ + 14.13i" }, "desc": { "en": "Find your first zero of ζ", "zh": "找到第一個 ζ 的零點" }, "icon": "🔭" },
+    { "id": "hypothesis", "name": { "en": "The Line", "zh": "那條線" }, "desc": { "en": "Discover where the zeros live", "zh": "發現零點住在哪裡" }, "icon": "📏" },
+    { "id": "whatif", "name": { "en": "Counterexample", "zh": "反例" }, "desc": { "en": "Pull a zero off the critical line", "zh": "把一個零點拉離臨界線" }, "icon": "💥" },
+    { "id": "story", "name": { "en": "Riemann's Question", "zh": "黎曼之問" }, "desc": { "en": "Finish the journey", "zh": "完成整趟旅程" }, "icon": "📜" },
+    { "id": "primes23", "name": { "en": "Music of the Primes", "zh": "質數的音樂" }, "desc": { "en": "Rebuild every prime up to 23 from zeros", "zh": "用零點重建 23 以內的所有質數" }, "icon": "🎼" },
+    { "id": "verify50", "name": { "en": "Verifier", "zh": "驗證者" }, "desc": { "en": "Verify 50 zeros in one run", "zh": "一次挑戰驗證 50 個零點" }, "icon": "✅" },
+    { "id": "verify100", "name": { "en": "Odlyzko's Apprentice", "zh": "Odlyzko 的學徒" }, "desc": { "en": "Verify 100 zeros in one run", "zh": "一次挑戰驗證 100 個零點" }, "icon": "🏛️" }
+  ],
+  "video": "",
+  "sdk": 1
+}

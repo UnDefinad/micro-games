@@ -1,0 +1,28 @@
+{
+  "id": "2026-12-04-lumen-garden",
+  "title": { "en": "Lumen Garden", "zh": "光之花園" },
+  "description": {
+    "en": "A calm papercraft puzzle. Turn and place mirrors to guide lantern light onto paper flowers — but light mixes: red and blue make violet, all three make white. 60 gardens plus a new daily garden.",
+    "zh": "安靜的剪紙解謎。轉動、擺放鏡子，把燈籠的光引到紙花上。光會混色：紅加藍是紫色，三色合起來是白色。60 座花園，還有每天更新的每日花園。"
+  },
+  "date": "2026-12-04",
+  "tags": ["puzzle", "brain-teaser", "casual"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": { "en": "Tap a mirror to turn it. Tap an empty tile to place one.", "zh": "點鏡子轉向，點空格放鏡子" },
+  "orientation": "portrait",
+  "scoreLabel": { "en": "Gardens bloomed", "zh": "綻放的花園" },
+  "scoreUnit": { "en": "gardens", "zh": "座" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "first", "name": { "en": "First Bloom", "zh": "第一朵花" }, "desc": { "en": "Bloom your first garden", "zh": "讓第一座花園開花" }, "icon": "🌸" },
+    { "id": "white", "name": { "en": "Pure Light", "zh": "純白之光" }, "desc": { "en": "Bloom a white flower", "zh": "讓一朵白花綻放" }, "icon": "🤍" },
+    { "id": "ten", "name": { "en": "Gardener", "zh": "園丁" }, "desc": { "en": "Bloom 10 gardens", "zh": "綻放 10 座花園" }, "icon": "🌷" },
+    { "id": "nohint", "name": { "en": "Own Light", "zh": "靠自己" }, "desc": { "en": "Bloom 10 gardens without hints", "zh": "不用提示綻放 10 座花園" }, "icon": "💡" },
+    { "id": "thirty", "name": { "en": "Head Gardener", "zh": "首席園丁" }, "desc": { "en": "Bloom 30 gardens", "zh": "綻放 30 座花園" }, "icon": "🌻" },
+    { "id": "all", "name": { "en": "Eternal Spring", "zh": "永恆之春" }, "desc": { "en": "Bloom all 60 gardens", "zh": "綻放全部 60 座花園" }, "icon": "🌈" },
+    { "id": "daily", "name": { "en": "Night Visitor", "zh": "夜訪者" }, "desc": { "en": "Bloom a daily garden", "zh": "綻放一座每日花園" }, "icon": "🌙" }
+  ],
+  "sdk": 1
+}

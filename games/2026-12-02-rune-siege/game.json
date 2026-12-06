@@ -1,0 +1,28 @@
+{
+  "id": "2026-12-02-rune-siege",
+  "title": { "en": "Rune Siege", "zh": "符文守城" },
+  "description": {
+    "en": "Combine fire, ice, storm and earth runes into 19 spells and hold your wall against 10 waves. Freeze then smash to SHATTER, build your rune bag between waves, and face the Hollow King.",
+    "zh": "組合火、冰、雷、岩四種符文，發現 19 種法術，守住城牆撐過 10 波。先冰凍再重擊會「碎裂」，每波之間打造你的符文袋，最後迎戰空洞之王。"
+  },
+  "date": "2026-12-02",
+  "tags": ["strategy", "arcade", "brain-teaser"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": { "en": "Tap 1–3 runes, then CAST. Tap an enemy to aim. Keys: 1–5, Space", "zh": "點 1–3 顆符文再按「施放」，點敵人可以瞄準。鍵盤：1–5、空白鍵" },
+  "orientation": "landscape",
+  "scoreLabel": { "en": "High score", "zh": "最高分" },
+  "scoreUnit": { "en": "pts", "zh": "分" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "shatter", "name": { "en": "Cold Snap", "zh": "冰碎" }, "desc": { "en": "Shatter a frozen enemy with an earth spell", "zh": "用岩系法術擊碎被冰凍的敵人" }, "icon": "🧊" },
+    { "id": "king", "name": { "en": "Kingslayer", "zh": "弒王者" }, "desc": { "en": "Defeat the Hollow King", "zh": "打倒空洞之王" }, "icon": "👑" },
+    { "id": "victory", "name": { "en": "The Wall Holds", "zh": "城牆不倒" }, "desc": { "en": "Survive all 10 waves", "zh": "撐過全部 10 波" }, "icon": "🏰" },
+    { "id": "flawless", "name": { "en": "Not a Scratch", "zh": "毫髮無傷" }, "desc": { "en": "Clear a wave without the wall taking damage", "zh": "一波結束時城牆完全沒被打到" }, "icon": "🛡️" },
+    { "id": "overkill", "name": { "en": "Overkill", "zh": "一網打盡" }, "desc": { "en": "Defeat 8 enemies with one spell", "zh": "一個法術打倒 8 個敵人" }, "icon": "💥" },
+    { "id": "book10", "name": { "en": "Apprentice", "zh": "學徒" }, "desc": { "en": "Discover 10 spells", "zh": "發現 10 種法術" }, "icon": "📖" },
+    { "id": "archmage", "name": { "en": "Archmage", "zh": "大法師" }, "desc": { "en": "Discover all 19 spells", "zh": "發現全部 19 種法術" }, "icon": "🔮" }
+  ],
+  "sdk": 1
+}

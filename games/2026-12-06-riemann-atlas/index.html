@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Riemann's Atlas</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0e1a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+<script src="../../sdk/microgame.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+/* =========================================================================
+   RIEMANN'S ATLAS — 黎曼地圖
+   目標：完全不懂數學的玩家玩完，能說出黎曼猜想在講什麼。
+   1. 質數篩：親手篩出質數，看到它們沒有明顯規律。
+   2. ζ 的地圖：真正的 ζ(s)（Euler–Maclaurin 計算）畫成相位色彩圖，
+      在霧中用透鏡找「所有顏色匯聚、ζ(s)=0」的點。
+   3. 每個零點貢獻一道波 cos(γ·ln x)；波疊起來，尖峰剛好出現在質數上（顯式公式）。
+   4. 玩家自己發現：零點全都排在 Re(s)=½ 這條線上 → 這就是黎曼猜想。
+   5. 如果有一個不在線上？把它拖出去，看它的波失控（x^β 增長）。
+   6. 驗證挑戰：照 Turing 的方法，計數器告訴你某高度以下應有幾個零點，沿線逐一找齊。
+   ========================================================================= */
+
+/* ---------- 文字 ---------- */
+const T = {
+  title: { en: "Riemann's Atlas", zh: '黎曼地圖' },
+  sub: { en: 'A playable guide to the most famous open problem in mathematics', zh: '用玩的認識數學界最有名的未解之謎' },
+  begin: { en: 'Begin the journey', zh: '開始旅程' },
+  resume: { en: 'Continue the journey', zh: '繼續旅程' },
+  replay: { en: 'Replay the journey', zh: '重新體驗旅程' },
+  run: { en: 'Verification run', zh: '驗證挑戰' },
+  runLocked: { en: 'Verification run · finish the journey', zh: '驗證挑戰・完成旅程後開放' },
+  best: { en: 'Best: {n} zeros verified', zh: '最佳：驗證 {n} 個零點' },
+  next: { en: 'Next', zh: '繼續' },
+  ch1: { en: 'I · The primes', zh: '一・質數' },
+  ch2: { en: 'II · The map', zh: '二・地圖' },
+  ch3: { en: 'III · The line', zh: '三・那條線' },
+  ch4: { en: 'IV · What if?', zh: '四・如果不是呢？' },
+  ch5: { en: 'V · Why it matters', zh: '五・為什麼重要' },
+  c1a: { en: 'Some numbers can’t be split into smaller whole factors: 2, 3, 5, 7… These are the primes. Let’s find them all up to 60.', zh: '有些數字沒辦法拆成更小的整數相乘：2、3、5、7……它們叫做質數。我們來把 60 以內的質數全部找出來。' },
+  c1tap: { en: 'Tap {n} to cross out its multiples.', zh: '點 {n}，劃掉它的所有倍數。' },
+  c1done: { en: 'What’s left are the primes. They look scattered at random: no simple rule tells you where the next one will appear.', zh: '剩下的就是質數。它們看起來散落得毫無規律，沒有簡單的公式能預測下一個出現在哪裡。' },
+  c1b: { en: 'In 1859, Bernhard Riemann found a hidden map that knows exactly where the primes are. Let’s go find it.', zh: '1859 年，黎曼找到一張隱藏的地圖，它準確地知道每個質數的位置。我們去找它。' },
+  c2a: { en: 'Below, we flatten the staircase so only its wobble shows. Above is the map of the zeta function, ζ. Every point is a number s; the color shows which way ζ(s) points, the brightness how big it is.', zh: '下面我們把階梯扳平，只看它的擺動。上面是 ζ（zeta）函數的地圖：每個點代表一個數 s，顏色表示 ζ(s) 指向哪個方向，亮度表示它有多大。' },
+  c2b: { en: 'Somewhere ζ(s) = 0, and every color meets in a single point. Drag to move the lens. Listen: the hum goes quiet near a zero.', zh: '有些地方 ζ(s) = 0，所有顏色會在那一點匯聚。拖曳畫面移動透鏡，仔細聽：越接近零點，嗡嗡聲越安靜。' },
+  c2hint: { en: 'Try moving up.', zh: '試試往上走。' },
+  c2f1: { en: 'A zero! Below, the smooth average just bent. Each zero adds one wave to it (the blue ripple).', zh: '找到零點了！看下面，平滑的平均線彎了。每個零點都會加上一道波（藍色的漣漪）。' },
+  c2more: { en: 'Find two more zeros. Watch the line bend toward the staircase.', zh: '再找兩個零點，看那條線怎麼往階梯彎過去。' },
+  c2spikes: { en: 'Steps appear exactly at 2, 3, 5 and 7. Just three zeros, and the smooth line is already turning into the prime staircase. The zeros of ζ know where the primes are.', zh: '台階剛好出現在 2、3、5、7。只用三個零點，平滑的線就開始變成質數的階梯。ζ 的零點「知道」質數在哪裡。' },
+  c3a: { en: 'Now look at where your zeros are on the map.', zh: '現在看看你找到的零點，在地圖上的位置。' },
+  c3b: { en: 'They all sit on one line, where the real part of s is exactly ½. Riemann guessed that every zero, forever, lies on this line. That guess is the Riemann Hypothesis.', zh: '它們全都在同一條線上：s 的實部剛好等於 ½。黎曼猜測，所有的零點，不論多遠，都在這條線上。這個猜測就是黎曼猜想。' },
+  c3c: { en: 'Computers have checked trillions of zeros, and every one is on the line. But there are infinitely many, so checking can never finish. Only a proof can.', zh: '電腦已經檢查過數兆個零點，每一個都在線上。但零點有無限多個，檢查永遠做不完，只有證明才能定案。' },
+  c3hunt: { en: 'Hunt along the line. Each zero adds a wave and sharpens the primes. Find {n} more.', zh: '沿著這條線找下去。每個零點都會加一道波，讓質數更清楚。再找 {n} 個。' },
+  c3done: { en: 'With 10 zeros, every step up to 13 is in place. Add more zeros and the staircase becomes exact, for every prime there is.', zh: '10 個零點，13 以內的台階已經全部到位。零點加得越多，階梯就越精確，可以重建出所有的質數。' },
+  c4a: { en: 'Why does the line matter? Drag one of the gold zeros sideways, off the line.', zh: '那條線為什麼重要？把其中一個金色零點往旁邊拖，拖離那條線。' },
+  c4on: { en: 'On the line, each zero’s wave grows only like √x, the gentlest possible. The primes stay close to their smooth average.', zh: '在線上時，每個零點的波只按 √x 增長，這是最溫和的可能。質數會緊貼著平滑的平均值。' },
+  c4off: { en: 'Off the line, that zero’s wave grows faster than all the others and never stops. The primes would drift far from their average.', zh: '離開這條線，它的波會比其他所有的波都長得快，而且停不下來。質數就會大幅偏離平均值。' },
+  c4twin: { en: 'Zeros off the line would come in mirror pairs, so moving one moves its twin.', zh: '不在線上的零點一定成對出現、左右對稱，所以移動一個，它的鏡像也會跟著動。' },
+  c4graph: { en: 'How far the primes drift from their smooth average', zh: '質數偏離平滑平均值的程度' },
+  c4x: { en: 'x (up to a trillion)', zh: 'x（到一兆）' },
+  c5a: { en: 'If every zero is on the line, the primes are as orderly as they can possibly be. If even one isn’t, they’re wilder than we think.', zh: '如果所有零點都在線上，質數就已經是最有秩序的樣子；只要有一個不在，質數就比我們以為的更狂野。' },
+  c5b: { en: 'Hundreds of theorems are built on this guess, and a proof wins a $1,000,000 prize. In November 2026 a proof was announced; mathematicians are still checking it.', zh: '數百條定理都建立在這個猜測上，證明它可以獲得一百萬美元獎金。2026 年 11 月有人宣布證明了它，數學家們還在檢查。' },
+  c5c: { en: 'Now you know what they’re checking. Want to verify some zeros yourself?', zh: '現在你知道他們在檢查什麼了。要不要親手驗證一些零點？' },
+  startRun: { en: 'Start verification run', zh: '開始驗證挑戰' },
+  menu: { en: 'Menu', zh: '選單' },
+  vrHelp: { en: 'Find every zero in order, before your lamp runs out. The counter tells you how many zeros lie below the lens.', zh: '在燈油耗盡前，依序找到每個零點。計數器會告訴你透鏡以下應該有幾個零點。' },
+  below: { en: 'Below the lens: {a} zeros exist', zh: '透鏡以下：應有 {a} 個零點' },
+  found: { en: '{b} found', zh: '已找到 {b} 個' },
+  missing: { en: '{n} missing below!', zh: '下面漏了 {n} 個！' },
+  lamp: { en: 'Lamp', zh: '燈油' },
+  verified: { en: 'Verified', zh: '已驗證' },
+  overT: { en: 'The lamp went out', zh: '燈熄了' },
+  overA: { en: 'zeros verified', zh: '個零點已驗證' },
+  overB: { en: 'All on the line, up to t = {t}', zh: '直到 t = {t}，全部都在線上' },
+  again: { en: 'Run again', zh: '再挑戰一次' },
+  newBest: { en: 'New best!', zh: '新紀錄！' },
+  primesLit: { en: 'primes revealed', zh: '個質數浮現' },
+  numberLine: { en: 'Prime staircase · rebuilt from your zeros', zh: '質數階梯・用你的零點重建' },
+  numberLine2: { en: 'Staircase minus its average · rebuilt from your zeros', zh: '階梯減去平均值・用你的零點重建' },
+  avg: { en: 'smooth average', zh: '平滑的平均值' },
+  stairs: { en: 'primes: a step at each one', zh: '質數：每個質數一個台階' },
+  c1stairs: { en: 'Count them as you walk along: every prime adds a step. The dashed line is their smooth average. The real staircase wobbles around it, unpredictably.', zh: '沿著數線數過去，每遇到一個質數就上一個台階。虛線是它們的平滑平均值，真正的階梯在它附近不規則地上下擺動。' },
+  zeroAt: { en: 'zero', zh: '零點' },
+  sound: { en: 'Sound', zh: '音效' },
+};
+const tr = (k, v = {}) => MicroGame.t(T[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+
+/* ---------- 存檔 ---------- */
+let save = { story: 0, best: 0, bestT: 0, sound: true };
+let got = {}, hostBest = 0;
+MicroGame.ready().then((d) => {
+  if (d.save && typeof d.save === 'object') save = { ...save, ...d.save };
+  if (typeof d.best === 'number') hostBest = d.best;
+  (d.achievements || []).forEach((id) => (got[id] = 1));
+});
+const persist = () => MicroGame.save(save);
+const unlockA = (id) => { if (!got[id]) { got[id] = 1; MicroGame.unlock(id); } };
+
+/* =========================================================================
+   數學
+   ========================================================================= */
+const TAU = Math.PI * 2;
+// ζ(s)：Euler–Maclaurin（在 0≤t≤600 的範圍內誤差遠小於畫面能分辨的程度）
+const BK = [1 / 6, -1 / 30, 1 / 42, -1 / 30, 5 / 66, -691 / 2730], FACT = [2, 24, 720, 40320, 3628800, 479001600];
+const Nfor = (t) => Math.max(10, Math.ceil(Math.abs(t) / 4) + 10);
+function emTail(sr, si, N, out) {
+  const lN = Math.log(N), mN = Math.exp(-sr * lN), aN = -si * lN, Nr = mN * Math.cos(aN), Ni = mN * Math.sin(aN);
+  let re = Nr / 2, im = Ni / 2;
+  { const ar = N * Nr, ai = N * Ni, br = sr - 1, bi = si, d = br * br + bi * bi || 1e-12; re += (ar * br + ai * bi) / d; im += (ai * br - ar * bi) / d; }
+  let pr = sr, pi = si, qr = Nr / N, qi = Ni / N; const N2 = N * N;
+  for (let k = 0; k < 6; k++) {
+    const c = BK[k] / FACT[k]; re += c * (pr * qr - pi * qi); im += c * (pr * qi + pi * qr);
+    for (let a = 2 * k + 1; a <= 2 * k + 2; a++) { const nr = pr * (sr + a) - pi * si; pi = pr * si + pi * (sr + a); pr = nr; }
+    qr /= N2; qi /= N2;
+  }
+  out[0] += re; out[1] += im;
+}
+function zeta(sr, si) {
+  const N = Nfor(si), out = [0, 0];
+  for (let n = 1; n < N; n++) { const l = Math.log(n), m = Math.exp(-sr * l), a = -si * l; out[0] += m * Math.cos(a); out[1] += m * Math.sin(a); }
+  emTail(sr, si, N, out); return out;
+}
+// 臨界線上的零點：Riemann–Siegel Z(t) 掃描 + 二分法
+function theta(t) { return t / 2 * Math.log(t / TAU) - t / 2 - Math.PI / 8 + 1 / (48 * t) + 7 / (5760 * t * t * t); }
+function Zrs(t) {
+  const a = Math.sqrt(t / TAU), N = Math.floor(a), p = a - N, th = theta(t); let s = 0;
+  for (let n = 1; n <= N; n++) s += Math.cos(th - t * Math.log(n)) / Math.sqrt(n);
+  return 2 * s + ((N - 1) % 2 === 0 ? 1 : -1) * Math.pow(a, -0.5) * Math.cos(TAU * (p * p - p - 1 / 16)) / Math.cos(TAU * p);
+}
+// 用精確的 ζ 算 Z(t) = e^{iθ} ζ(½+it) 的實部，修正低處的零點
+function Zem(t) { const z = zeta(0.5, t), th = theta(t); return z[0] * Math.cos(th) - z[1] * Math.sin(th); }
+const ZEROS = [];
+(function findZeros() {
+  let a = 10, za = Zrs(a);
+  for (let b = 10.01; b < 420; b += 0.01) {
+    const zb = Zrs(b);
+    if (za * zb < 0) {
+      const f = b < 60 ? Zem : Zrs; let lo = a, hi = b, fl = f(lo);
+      for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, fm = f(m); if (fl * fm <= 0) hi = m; else { lo = m; fl = fm; } }
+      ZEROS.push((lo + hi) / 2);
+    }
+    a = b; za = zb;
+  }
+})();
+const meanGap = (t) => TAU / Math.log(Math.max(t, 20) / TAU);
+
+// 波：-Σ w_k cos(γ_k ln x)，尖峰出現在質數（與質數次方）上
+const XMIN = 1.8, XMAX = 61;
+const isPrime = (n) => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+const PRIMES = []; for (let n = 2; n <= 61; n++) if (isPrime(n)) PRIMES.push(n);
+function psiK(xv, gs, fadeLast = 1) { // 顯式公式：ψ(x) ≈ x − Σ 2Re(x^ρ/ρ) − log 2π − ½log(1−x⁻²)
+  const L = Math.log(xv), K = gs.length; let s = 0;
+  for (let k = 0; k < K; k++) { const y = gs[k]; s += (k === K - 1 ? fadeLast : 1) * (0.5 * Math.cos(y * L) + y * Math.sin(y * L)) / (0.25 + y * y); }
+  return xv - 2 * Math.sqrt(xv) * s - Math.log(TAU) - 0.5 * Math.log(1 - 1 / (xv * xv));
+}
+function oneWave(xv, y) { const L = Math.log(xv); return -2 * Math.sqrt(xv) * (0.5 * Math.cos(y * L) + y * Math.sin(y * L)) / (0.25 + y * y); }
+function psiTrue(xv) { let s = 0; for (const p of PRIMES) { if (p > xv) break; let q = p; while (q <= xv) { s += Math.log(p); q *= p; } } return s; }
+function waveSum(xv, gammas, fadeLast = 1) {
+  const L = Math.log(xv), K = gammas.length; let s = 0;
+  for (let k = 0; k < K; k++) { const w = Math.cos(Math.PI / 2 * k / (K + 2)) ** 2 * (k === K - 1 ? fadeLast : 1); s += w * Math.cos(gammas[k] * L); }
+  return -s;
+}
+
+/* =========================================================================
+   音效
+   ========================================================================= */
+let ac = null, master = null, hum = null, humG = null, humF = null, padG = null;
+function audio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = save.sound ? 0.7 : 0; master.connect(ac.destination);
+    const comp = ac.createDynamicsCompressor(); comp.connect(master);
+    // 透鏡的嗡嗡聲：兩個略微失諧的鋸齒波＋低通
+    humG = ac.createGain(); humG.gain.value = 0; humF = ac.createBiquadFilter(); humF.type = 'lowpass'; humF.frequency.value = 600; humF.Q.value = 4;
+    hum = [ac.createOscillator(), ac.createOscillator(), ac.createOscillator()];
+    hum[0].type = 'sawtooth'; hum[0].frequency.value = 110; hum[1].type = 'sawtooth'; hum[1].frequency.value = 110.7; hum[2].type = 'sine'; hum[2].frequency.value = 55;
+    hum.forEach((o) => { o.connect(humF); o.start(); }); humF.connect(humG); humG.connect(comp);
+    // 背景和弦
+    padG = ac.createGain(); padG.gain.value = 0; padG.connect(comp);
+    [146.8, 220, 293.7, 349.2].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.value = 0.03 / (1 + i * 0.4); const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.07 + i * 0.03; lg.gain.value = 0.015; lfo.connect(lg); lg.connect(g.gain); lfo.start(); o.connect(g); g.connect(padG); o.start(); });
+    padG.gain.setTargetAtTime(1, ac.currentTime, 2);
+    master._comp = comp;
+  } catch (e) { ac = null; }
+}
+function tone(freq, dur = 0.6, type = 'sine', vol = 0.12, when = 0) {
+  if (!ac || !save.sound) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  o.connect(g); g.connect(master._comp); o.start(t); o.stop(t + dur + 0.05);
+}
+function bell(freq, vol = 0.1, when = 0) { tone(freq, 2.2, 'sine', vol, when); tone(freq * 2.76, 0.9, 'sine', vol * 0.25, when); tone(freq * 5.4, 0.35, 'sine', vol * 0.08, when); }
+const SCALE = [0, 2, 4, 7, 9];
+const primeFreq = (p) => { const i = PRIMES.indexOf(p); return 392 * Math.pow(2, (SCALE[i % 5] + 12 * Math.floor(i / 5)) / 12) / (i > 9 ? 2 : 1); };
+const sfx = {
+  cross() { tone(220 + Math.random() * 40, 0.12, 'triangle', 0.04); },
+  pick(p) { bell(primeFreq(p) / 2, 0.09); },
+  zero() { bell(261.6, 0.14); bell(392, 0.08, 0.12); bell(523.3, 0.06, 0.24); },
+  prime(p, when) { bell(primeFreq(p), 0.07, when); },
+  click() { tone(660, 0.08, 'triangle', 0.05); },
+  reveal() { [0, 4, 7, 11, 14].forEach((s, i) => bell(196 * Math.pow(2, s / 12), 0.06, i * 0.18)); },
+  warn() { tone(180, 0.5, 'sawtooth', 0.05); },
+  over() { [7, 4, 0, -5].forEach((s, i) => bell(262 * Math.pow(2, s / 12), 0.08, i * 0.3)); },
+};
+function setHum(level, pitch) { if (!humG || !isFinite(level) || !isFinite(pitch)) return; const g = save.sound ? level : 0; humG.gain.setTargetAtTime(g, ac.currentTime, 0.05); const f = 98 * pitch; hum[0].frequency.setTargetAtTime(f, ac.currentTime, 0.05); hum[1].frequency.setTargetAtTime(f * 1.007, ac.currentTime, 0.05); hum[2].frequency.setTargetAtTime(f / 2, ac.currentTime, 0.05); humF.frequency.setTargetAtTime(250 + level * 4000, ac.currentTime, 0.05); }
+
+/* =========================================================================
+   畫面與排版
+   ========================================================================= */
+const cv = document.getElementById('c'), x = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, U = 1, PORT = true;
+let MAP = { x: 0, y: 0, w: 0, h: 0 }, PAN = { x: 0, y: 0, w: 0, h: 0 };
+function layout() {
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  PORT = H >= W; U = Math.min(W, H) / 390;
+  if (PORT) { const ph = Math.round(H * 0.4); MAP = { x: 0, y: 0, w: W, h: H - ph }; PAN = { x: 0, y: H - ph, w: W, h: ph }; }
+  else { const pw = Math.round(W * 0.42); MAP = { x: 0, y: 0, w: W - pw, h: H }; PAN = { x: W - pw, y: 0, w: pw, h: H }; }
+}
+addEventListener('resize', layout); layout();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (t) => t * t * (3 - 2 * t);
+const SERIF = (s, w = 500, it = '') => `${it} ${w} ${Math.round(s)}px "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif TC", "Songti TC", serif`;
+const SANS = (s, w = 600) => `${w} ${Math.round(s)}px "Avenir Next", "Segoe UI", system-ui, -apple-system, "Noto Sans TC", sans-serif`;
+const INK = '#0b0e1a', INK2 = '#121729', BRASS = '#c9a45c', BRASS2 = '#e8cf8f', IVORY = '#efe6d2', DIM = 'rgba(239,230,210,0.55)';
+
+/* ---------- 紙張質感（預先算一次） ---------- */
+const grain = document.createElement('canvas'); grain.width = grain.height = 256;
+{ const g = grain.getContext('2d'), id = g.createImageData(256, 256); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 10; } g.putImageData(id, 0, 0); }
+let grainPat = null;
+
+/* =========================================================================
+   地圖：相位色彩（domain coloring）
+   世界座標 σ（橫）、t（縱，往上增加）。以 2 單位高的「帶」為單位計算並快取。
+   ========================================================================= */
+const SIG0 = -1.2, SIG1 = 2.2, BAND = 2, BCOLS = 300, BROWS = 150;
+const bands = new Map();
+// 循環色盤：深青、天藍、象牙金、琥珀、玫瑰、靛紫（比 HSV 彩虹柔和）
+const PAL = [[18, 92, 110], [70, 170, 205], [236, 214, 150], [222, 140, 62], [190, 64, 104], [74, 58, 150]];
+function palette(h) { const f = h * 6, i = Math.floor(f) % 6, j = (i + 1) % 6, k = f - Math.floor(f), e = k * k * (3 - 2 * k); const a = PAL[i], b = PAL[j]; return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e]; }
+function colorOf(re, im, outArr, o) {
+  const m = Math.hypot(re, im), ang = Math.atan2(im, re), h = (ang / TAU + 1) % 1;
+  const [r, g, b] = palette(h);
+  const lm = Math.log2(m + 1e-12), ring = lm - Math.floor(lm);
+  const ph = (h * 12) % 1, pd = Math.min(ph, 1 - ph);
+  let shade = 0.62 + 0.38 * Math.pow(ring, 0.55);          // 大小的等高環
+  shade *= 1 - 0.32 * Math.exp(-(pd * pd) / 0.0018);       // 相位線
+  shade *= Math.pow(m / (m + 0.06), 0.45);                 // 零點附近變暗
+  const hi = m / (m + 7);                                   // 極點附近偏白
+  outArr[o] = (r * shade) * (1 - hi) + 250 * hi; outArr[o + 1] = (g * shade) * (1 - hi) + 244 * hi; outArr[o + 2] = (b * shade) * (1 - hi) + 230 * hi; outArr[o + 3] = 255;
+}
+function computeBand(k) {
+  const c = document.createElement('canvas'); c.width = BCOLS; c.height = BROWS;
+  const g = c.getContext('2d'), id = g.createImageData(BCOLS, BROWS), d = id.data;
+  const tHi = (k + 1) * BAND, tLo = k * BAND, dt = BAND / BROWS, dsg = (SIG1 - SIG0) / BCOLS;
+  const N = Nfor(tHi), ln = new Float64Array(N), rc = new Float64Array(N), rs = new Float64Array(N);
+  for (let n = 1; n < N; n++) { ln[n] = Math.log(n); rc[n] = Math.cos(dt * ln[n]); rs[n] = Math.sin(dt * ln[n]); }
+  const cr = new Float64Array(N), ci = new Float64Array(N), mg = new Float64Array(N), out = [0, 0];
+  for (let col = 0; col < BCOLS; col++) {
+    const sr = SIG0 + (col + 0.5) * dsg, t0 = tHi - 0.5 * dt;
+    for (let n = 1; n < N; n++) { mg[n] = Math.exp(-sr * ln[n]); cr[n] = Math.cos(-t0 * ln[n]); ci[n] = Math.sin(-t0 * ln[n]); }
+    for (let row = 0; row < BROWS; row++) {
+      const t = t0 - row * dt;
+      out[0] = 0; out[1] = 0;
+      for (let n = 1; n < N; n++) {
+        out[0] += mg[n] * cr[n]; out[1] += mg[n] * ci[n];
+        // t 往下減 dt：角度 -t ln n 增加 dt ln n
+        const a = cr[n] * rc[n] - ci[n] * rs[n]; ci[n] = cr[n] * rs[n] + ci[n] * rc[n]; cr[n] = a;
+      }
+      if (Math.abs(sr - 1) < dsg * 0.5 && Math.abs(t) < dt) { out[0] = 50; out[1] = 0; } else emTail(sr, t, N, out);
+      colorOf(out[0], out[1], d, (row * BCOLS + col) * 4);
+    }
+  }
+  g.putImageData(id, 0, 0);
+  const mask = document.createElement('canvas'); mask.width = 150; mask.height = 75;
+  return { k, img: c, mask, mctx: mask.getContext('2d') };
+}
+function band(k) { return bands.get(k); }
+let bandQueue = [];
+function requestBand(k) { if (k < 0 || bands.has(k) || bandQueue.includes(k)) return; bandQueue.push(k); }
+function pumpBands(budgetMs) { const t0 = performance.now(); while (bandQueue.length && performance.now() - t0 < budgetMs) { const k = bandQueue.shift(); if (!bands.has(k)) bands.set(k, computeBand(k)); } }
+
+/* ---------- 世界 ↔ 螢幕 ---------- */
+let cam = { t: 8, sig: 0.5, zoomT: 1 };   // 鏡頭中心
+let fullReveal = false;
+const pxPerSig = () => mode === 'title' ? Math.min(W / 2.3, H / 1.9) : MAP.w / (PORT ? 2.15 : 2.0);
+function pxPerT(t) { if (mode === 'title') return pxPerSig() / 3.2; const base = Math.max(22, MAP.h / 15, pxPerSig() / 5.5); return base * (mode === 'run' ? Math.pow(meanGap(25) / meanGap(t), 0.85) : 1); }
+// 縱向：以每個 band 的中點縮放近似積分
+function yOfT(t) {
+  // 螢幕 y（相對 MAP 中心），往上為負
+  const t0 = cam.t; if (mode !== 'run') return -(t - t0) * pxPerT(t0);
+  return -integ(t0, t);
+}
+function integ(a, b) { if (a === b) return 0; const s = Math.sign(b - a), n = Math.ceil(Math.abs(b - a) / 0.5); let acc = 0; for (let i = 0; i < n; i++) { const ta = a + (b - a) * i / n, tb = a + (b - a) * (i + 1) / n; acc += (tb - ta) * pxPerT((ta + tb) / 2); } return acc; }
+const SX = (sig) => MAP.x + MAP.w / 2 + (sig - cam.sig) * pxPerSig();
+const SY = (t) => MAP.y + MAP.h * (PORT ? 0.52 : 0.5) + yOfT(t);
+function TofY(sy) { // 反算（二分）
+  let lo = cam.t - 200, hi = cam.t + 200;
+  for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (SY(m) > sy) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+const SigOfX = (sx) => cam.sig + (sx - MAP.x - MAP.w / 2) / pxPerSig();
+
+/* =========================================================================
+   狀態
+   ========================================================================= */
+let scene = 'title', mode = 'story', time = 0, step = 0, stepT = 0;
+let lens = { sig: 0.5, t: 6, r: 62, dwell: 0, near: null, m: 1, ang: 0, vx: 0, vy: 0 };
+let pinned = [];                 // 已找到的零點 index（照找到順序）
+let gammas = [];                 // 波用的 γ（依找到順序）
+let waveFade = 1, newWave = null, newWaveT = 0;
+let litPrimes = new Set(), primeLitT = {};
+let showLine = 0;                // 臨界線顯示程度 0..1
+let caption = '', captionT = 0, nextBtn = null, btns = [];
+let sieve = null, whatif = null, run = null, overT = 0;
+let fx = [];
+let idleT = 0, tilt = 0;
+
+/* ---------- 故事流程 ---------- */
+// step 0..：每一步有 enter() 和 isDone()
+const STORY = [
+  { ch: 1, scene: 'sieve', cap: 'c1a', next: true },
+  { ch: 1, scene: 'sieve', cap: 'c1tap', until: () => sieve.done },
+  { ch: 1, scene: 'sieve', cap: 'c1done', next: true },
+  { ch: 1, scene: 'sieve', cap: 'c1stairs', next: true },
+  { ch: 1, scene: 'sieve', cap: 'c1b', next: true },
+  { ch: 2, scene: 'map', cap: 'c2a', next: true, enter: () => { mapIntro = 0; } },
+  { ch: 2, scene: 'map', cap: 'c2b', until: () => pinned.length >= 1 },
+  { ch: 2, scene: 'map', cap: 'c2f1', next: true },
+  { ch: 2, scene: 'map', cap: 'c2more', until: () => pinned.length >= 3 },
+  { ch: 2, scene: 'map', cap: 'c2spikes', next: true },
+  { ch: 3, scene: 'map', cap: 'c3a', next: true, enter: () => { focusPins = 0; } },
+  { ch: 3, scene: 'map', cap: 'c3b', next: true, enter: () => { sfx.reveal(); unlockA('hypothesis'); } },
+  { ch: 3, scene: 'map', cap: 'c3c', next: true },
+  { ch: 3, scene: 'map', cap: 'c3hunt', until: () => pinned.length >= 10 },
+  { ch: 3, scene: 'map', cap: 'c3done', next: true },
+  { ch: 4, scene: 'whatif', cap: 'c4a', until: () => whatif && whatif.moved, enter: () => setupWhatif() },
+  { ch: 4, scene: 'whatif', cap: 'c4off', next: true },
+  { ch: 4, scene: 'whatif', cap: 'c4twin', next: true },
+  { ch: 4, scene: 'whatif', cap: 'c4on', next: true, enter: () => { whatif.snapBack = true; } },
+  { ch: 5, scene: 'finale', cap: 'c5a', next: true },
+  { ch: 5, scene: 'finale', cap: 'c5b', next: true },
+  { ch: 5, scene: 'finale', cap: 'c5c', end: true, enter: () => { save.story = 99; persist(); unlockA('story'); } },
+];
+let mapIntro = 0, focusPins = -1;
+function gotoStep(i) {
+  step = i; stepT = 0; const s = STORY[i]; if (!s) return;
+  if (s.enter) s.enter();
+  caption = s.cap; captionT = 0;
+  if (save.story < 99) { save.story = Math.max(save.story, i); persist(); }
+}
+function startStory(fromStep = 0) {
+  audio(); mode = 'story'; scene = 'story';
+  pinned = []; gammas = []; litPrimes = new Set(); primeLitT = {}; showLine = 0; fx = []; focusPins = -1;
+  sieve = makeSieve(); whatif = null;
+  cam = { t: 7, sig: 0.5 }; lens = { ...lens, sig: 0.15, t: 6, dwell: 0, r: 62 * U };
+  // 從中途繼續：補齊前面的狀態
+  if (fromStep >= 5) { sieve.done = true; sieve.cells.forEach((c) => { if (!isPrime(c.n)) c.x = 1; }); }
+  if (fromStep > 15 && fromStep < 19) fromStep = 15;
+  if (fromStep >= 7) { const need = fromStep >= 14 ? 10 : fromStep >= 9 ? 3 : 1; for (let i = 0; i < need; i++) addZero(i, true); cam.t = ZEROS[need - 1]; lens.t = cam.t; lens.sig = 0.5; }
+  if (fromStep >= 11) showLine = 1;
+  gotoStep(Math.min(fromStep, STORY.length - 1));
+}
+const cur = () => STORY[step] || {};
+
+/* ---------- 章一：質數篩 ---------- */
+function makeSieve() {
+  const cells = []; for (let n = 2; n <= 61; n++) cells.push({ n, x: 0, t: -1, p: false });
+  return { cells, picks: [], done: false, want: 2, doneT: 0 };
+}
+function sieveTap(n) {
+  const sv = sieve; if (sv.done || n !== sv.want) { const c = sv.cells.find((c) => c.n === n); if (c && !c.x && n !== sv.want) c.shake = 0.4; return; }
+  const c0 = sv.cells.find((c) => c.n === n); c0.p = true; sv.picks.push(n); sfx.pick(n);
+  let k = 0;
+  sv.cells.forEach((c) => { if (c.n > n && c.n % n === 0 && !c.x) { c.x = 1; c.t = time + 0.05 * k++; setTimeout(() => sfx.cross(), 50 * k); } });
+  const rest = sv.cells.filter((c) => !c.x && !c.p);
+  if (rest.length === 0 || rest[0].n * rest[0].n > 61) {
+    sv.done = true; sv.doneT = time;
+    rest.forEach((c, i) => { c.p = true; c.pt = time + 0.5 + i * 0.07; setTimeout(() => sfx.pick(c.n), 500 + i * 70); });
+    unlockA('sieve');
+  } else sv.want = rest[0].n;
+}
+
+/* ---------- 章二、三：找零點 ---------- */
+function addZero(i, silent) {
+  if (pinned.includes(i)) return;
+  pinned.push(i); gammas.push(ZEROS[i]);
+  newWave = ZEROS[i]; newWaveT = silent ? 9 : 0; waveFade = silent ? 1 : 0;
+  if (!silent) { sfx.zero(); burst(0.5, ZEROS[i]); if (pinned.length === 1) unlockA('first'); }
+  updateLit(silent);
+}
+const PPOW = []; for (let n = 2; n <= 64; n++) for (const p of [2, 3, 5, 7]) { let q = p; while (q < n) q *= p; if (q === n && !PPOW.includes(n)) PPOW.push(n); }
+PRIMES.forEach((p) => PPOW.includes(p) || PPOW.push(p));
+function updateLit(silent) {
+  if (gammas.length < 2) return;
+  let order = 0;
+  for (const p of PRIMES) {
+    if (litPrimes.has(p)) continue;
+    // 這個質數的台階有沒有被重建出來：跳升高度超過 log p 的 60%
+    if (psiK(p + 0.3, gammas) - psiK(p - 0.3, gammas) > 0.6 * Math.log(p)) { litPrimes.add(p); primeLitT[p] = time + (silent ? -9 : 0.6 + order * 0.14); if (!silent) sfx.prime(p, 0.6 + order * 0.14); order++; }
+  }
+  if ([2, 3, 5, 7, 11, 13, 17, 19, 23].every((p) => litPrimes.has(p))) unlockA('primes23');
+}
+function burst(sig, t) { for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, s = 40 + Math.random() * 120; fx.push({ sig, t, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.8 + Math.random() * 0.6, age: 0 }); } }
+
+/* ---------- 章四：如果不在線上 ---------- */
+function setupWhatif() {
+  whatif = { beads: ZEROS.slice(0, 10).map((g) => ({ g, b: 0.5 })), drag: -1, moved: false, snapBack: false, maxOff: 0 };
+}
+function driftAt(lx) { // lx = log10 x；回傳 (ψ(x)-x)/√x 的近似（只用前 10 個零點）
+  const L = lx * Math.LN10, sx = Math.exp(L / 2); let s = 0;
+  for (const bd of whatif.beads) {
+    const zs = Math.abs(bd.b - 0.5) < 1e-3 ? [0.5] : [bd.b, 1 - bd.b];
+    for (const be of zs) { // 2 Re(x^ρ / ρ)，ρ = β + iγ
+      const mag = Math.exp(be * L), ang = bd.g * L, re = mag * Math.cos(ang), im = mag * Math.sin(ang), d = be * be + bd.g * bd.g;
+      s += 2 * (re * be + im * bd.g) / d;
+    }
+  }
+  return -s / sx;
+}
+
+/* ---------- 驗證挑戰 ---------- */
+function startRun() {
+  audio(); mode = 'run'; scene = 'run'; showLine = 1;
+  pinned = []; gammas = []; litPrimes = new Set(); primeLitT = {}; fx = [];
+  cam = { t: 10, sig: 0.5 }; lens = { ...lens, sig: 0.5, t: 9, dwell: 0, r: 56 * U };
+  run = { lamp: 100, verified: 0, maxT: 0, over: false, overT: 0, newBest: false, warnT: 0, t: 0 };
+  bands.forEach((b) => b.mctx.clearRect(0, 0, 150, 75));
+}
+function runVerifiedCount() { let n = 0; while (pinned.includes(n)) n++; return n; }
+
+/* =========================================================================
+   更新
+   ========================================================================= */
+function update(dt) {
+  time += dt; stepT += dt; captionT += dt;
+  fx = fx.filter((p) => (p.age += dt) < p.life);
+  if (newWaveT < 9) { newWaveT += dt; waveFade = clamp(newWaveT / 1.2, 0, 1); }
+  const wantTilt = mode === 'run' || (scene === 'story' && step >= 5) ? 1 : 0; tilt = clamp(tilt + Math.sign(wantTilt - tilt) * dt * 0.7, 0, 1);
+  if (scene === 'story') {
+    const s = cur();
+    if (s.until && s.until()) gotoStep(step + 1);
+    if (s.ch === 3 && showLine < 1 && step >= 11) showLine = Math.min(1, showLine + dt * 0.6);
+    if (s.scene === 'map' || (s.ch === 3)) updateLens(dt);
+    else setHum(0, 1);
+    if (s.scene === 'map') mapIntro = Math.min(1, mapIntro + dt * 0.7);
+    if (focusPins >= 0) focusPins = Math.min(1, focusPins + dt * 0.8);
+  } else if (scene === 'run') {
+    updateLens(dt);
+    if (!run.over) {
+      run.t += dt;
+      run.lamp -= dt * (2.6 + Math.min(6, run.verified * 0.05));
+      if (run.lamp <= 0) { run.lamp = 0; run.over = true; run.overT = 0; endRun(); }
+    }
+  } else setHum(0, 1);
+  pumpBands(scene === 'title' ? 6 : 10);
+}
+function updateLens(dt) {
+  const s = cur();
+  // 鏡頭跟著透鏡
+  const ly = SY(lens.t), top = MAP.y + MAP.h * 0.28, bot = MAP.y + MAP.h * 0.75;
+  if (ly < top) cam.t += (top - ly) / pxPerT(cam.t) * Math.min(1, dt * 6);
+  if (ly > bot) cam.t -= (ly - bot) / pxPerT(cam.t) * Math.min(1, dt * 6);
+  cam.t = Math.max(mode === 'run' ? 4 : 3, cam.t);
+  // ζ at lens
+  const z = zeta(lens.sig, Math.max(0.05, lens.t)); lens.m = Math.hypot(z[0], z[1]); lens.ang = Math.atan2(z[1], z[0]);
+  const quiet = clamp(Math.log(1 + lens.m) / Math.log(4), 0, 1);
+  setHum(0.07 * quiet + 0.004, 1 + 0.08 * Math.sin(lens.ang));
+  // 揭開霧
+  reveal(lens.sig, lens.t, lens.r);
+  // 最近的零點
+  let best = null, bd = 1e9;
+  for (let i = 0; i < ZEROS.length; i++) {
+    const g = ZEROS[i]; if (Math.abs(g - lens.t) > 8) { if (g > lens.t + 8) break; continue; }
+    if (pinned.includes(i)) continue;
+    const d = Math.hypot(SX(0.5) - SX(lens.sig), SY(g) - SY(lens.t)); if (d < bd) { bd = d; best = i; }
+  }
+  lens.near = bd < 22 * U ? best : null;
+  // 磁吸：很接近時把透鏡輕輕拉過去
+  if (best != null && bd < 30 * U && !dragging) { lens.sig = lerp(lens.sig, 0.5, dt * 5); lens.t = lerp(lens.t, ZEROS[best], dt * 5); }
+  const canPin = scene === 'run' ? !run.over : (s.until && (s.cap === 'c2b' || s.cap === 'c2more' || s.cap === 'c3hunt'));
+  if (lens.near != null && canPin) { lens.dwell += dt / 0.45; if (lens.dwell >= 1) { lens.dwell = 0; pin(lens.near); } }
+  else lens.dwell = Math.max(0, lens.dwell - dt * 2);
+  idleT = dragging ? 0 : idleT + dt;
+}
+function pin(i) {
+  addZero(i);
+  if (mode === 'run') {
+    const before = run.verified; run.verified = runVerifiedCount();
+    run.lamp = Math.min(100, run.lamp + (run.verified > before ? Math.max(3, 9 * (1 - run.verified / 250)) : 3));
+    run.maxT = Math.max(run.maxT, ZEROS[Math.max(0, run.verified - 1)] || 0);
+    if (run.verified >= 50) unlockA('verify50');
+    if (run.verified >= 100) unlockA('verify100');
+  }
+}
+function endRun() {
+  sfx.over(); setHum(0, 1);
+  const score = run.verified;
+  run.newBest = score > Math.max(save.best, hostBest);
+  save.best = Math.max(save.best, score); save.bestT = Math.max(save.bestT, run.maxT); persist();
+  MicroGame.score(score);
+}
+function reveal(sig, t, rpx) {
+  const k0 = Math.floor((t - 1.2) / BAND), k1 = Math.floor((t + 1.2) / BAND);
+  for (let k = k0; k <= k1; k++) {
+    const b = band(k); if (!b) { requestBand(k); continue; }
+    const mx = (sig - SIG0) / (SIG1 - SIG0) * 150, my = ((k + 1) * BAND - t) / BAND * 75;
+    const rx = rpx / pxPerSig() / (SIG1 - SIG0) * 150, ry = rpx / pxPerT(t) / BAND * 75;
+    const g = b.mctx; g.save(); g.translate(mx, my); g.scale(1, ry / rx);
+    const gr = g.createRadialGradient(0, 0, rx * 0.55, 0, 0, rx); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore();
+  }
+}
+
+/* =========================================================================
+   繪圖
+   ========================================================================= */
+function rr(a, b, w, h, r) { x.beginPath(); x.roundRect(a, b, w, h, r); }
+function wrapText(text, cx, y, maxW, lh, align = 'center', draw = true) {
+  const cjk = /[　-鿿]/.test(text), toks = cjk ? Array.from(text) : text.split(/(\s+)/);
+  let line = '', yy = y, lines = 0; x.textAlign = align;
+  for (const w of toks) { const t2 = line + w; if (x.measureText(t2).width > maxW && line.trim()) { if (draw) x.fillText(line.trim(), cx, yy); yy += lh; lines++; line = w.trim() ? w : ''; } else line = t2; }
+  if (line.trim()) { if (draw) x.fillText(line.trim(), cx, yy); lines++; }
+  return lines;
+}
+function bg() {
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#10142a'); g.addColorStop(1, '#080a14'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+}
+function grainOver(a, b, w, h) { if (!grainPat) grainPat = x.createPattern(grain, 'repeat'); x.fillStyle = grainPat; x.fillRect(a, b, w, h); }
+// 地圖（霧＋揭開的色彩）
+const scratch = document.createElement('canvas'); scratch.width = BCOLS; scratch.height = BROWS; const sctx = scratch.getContext('2d');
+function drawMap(alpha = 1, opts = {}) {
+  x.save(); x.beginPath(); x.rect(MAP.x, MAP.y, MAP.w, MAP.h); x.clip();
+  x.globalAlpha = alpha;
+  // 霧底：深藍墨色＋細格線
+  x.fillStyle = '#0d1122'; x.fillRect(MAP.x, MAP.y, MAP.w, MAP.h);
+  const tTop = TofY(MAP.y - 10), tBot = TofY(MAP.y + MAP.h + 10);
+  const kLo = Math.max(0, Math.floor(tBot / BAND)), kHi = Math.floor(tTop / BAND);
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  const xL = SX(SIG0), xR = SX(SIG1);
+  for (let k = kLo; k <= kHi; k++) {
+    const b = band(k); if (!b) { requestBand(k); continue; }
+    const yT = SY((k + 1) * BAND), yB = SY(k * BAND);
+    if (opts.full || fullReveal) { x.drawImage(b.img, xL, yT, xR - xL, yB - yT + 0.6); continue; }
+    sctx.globalCompositeOperation = 'copy'; sctx.drawImage(b.img, 0, 0);
+    sctx.globalCompositeOperation = 'destination-in'; sctx.drawImage(b.mask, 0, 0, BCOLS, BROWS);
+    // 霧裡隱約看得到地形的輪廓，揭開的地方全彩
+    x.globalAlpha = alpha * 0.08; x.drawImage(b.img, xL, yT, xR - xL, yB - yT + 0.6); x.globalAlpha = alpha;
+    x.drawImage(scratch, xL, yT, xR - xL, yB - yT + 0.6);
+  }
+  // 格線與座標
+  x.strokeStyle = 'rgba(232,207,143,0.07)'; x.lineWidth = 1;
+  for (let tt = Math.ceil(tBot); tt <= tTop; tt++) { const y = SY(tt); x.beginPath(); x.moveTo(MAP.x, y); x.lineTo(MAP.x + MAP.w, y); x.stroke(); }
+  for (let sg = -0.5; sg <= 1.5; sg += 0.25) { const xx = SX(sg); x.beginPath(); x.moveTo(xx, MAP.y); x.lineTo(xx, MAP.y + MAP.h); x.stroke(); }
+  // 臨界帶邊界 Re=0、Re=1
+  x.setLineDash([3 * U, 5 * U]); x.strokeStyle = 'rgba(232,207,143,0.4)'; x.lineWidth = 1.2 * U;
+  for (const sg of [0, 1]) { const xx = SX(sg); x.beginPath(); x.moveTo(xx, MAP.y); x.lineTo(xx, MAP.y + MAP.h); x.stroke(); }
+  x.setLineDash([]);
+  x.font = SANS(10 * U, 600); x.fillStyle = 'rgba(232,207,143,0.6)'; x.textAlign = 'center';
+  for (const sg of [0, 1]) x.fillText('Re ' + sg, SX(sg), MAP.y + MAP.h - 8 * U);
+  // t 刻度
+  x.textAlign = 'left'; x.font = SERIF(11 * U, 500, 'italic'); x.fillStyle = 'rgba(232,207,143,0.5)';
+  const step = mode === 'run' && pxPerT(cam.t) > 60 ? 1 : 5;
+  for (let tt = Math.ceil(tBot / step) * step; tt <= tTop; tt += step) { if (tt <= 0) continue; const y = SY(tt); x.fillText(tt + 'i', MAP.x + 6 * U, y - 3 * U); }
+  // 臨界線 Re=½
+  if (showLine > 0) {
+    const xx = SX(0.5); x.globalAlpha = alpha * showLine;
+    const gg = x.createLinearGradient(xx - 10 * U, 0, xx + 10 * U, 0); gg.addColorStop(0, 'rgba(255,220,140,0)'); gg.addColorStop(0.5, 'rgba(255,220,140,0.35)'); gg.addColorStop(1, 'rgba(255,220,140,0)');
+    x.fillStyle = gg; x.fillRect(xx - 10 * U, MAP.y, 20 * U, MAP.h);
+    x.strokeStyle = BRASS2; x.lineWidth = 1.6 * U; x.beginPath(); x.moveTo(xx, MAP.y); x.lineTo(xx, MAP.y + MAP.h); x.stroke();
+    x.font = SERIF(13 * U, 600, 'italic'); x.fillStyle = BRASS2; x.textAlign = 'center';
+    x.fillText('Re(s) = ½', xx, MAP.y + 18 * U + (PORT ? 0 : 0));
+    x.globalAlpha = alpha;
+  }
+  // 已找到的零點
+  for (let j = 0; j < pinned.length; j++) {
+    const i = pinned[j], g = ZEROS[i], sx = SX(0.5), sy = SY(g); if (sy < MAP.y - 20 || sy > MAP.y + MAP.h + 20) continue;
+    const hl = focusPins >= 0 ? 1 + 0.4 * Math.sin(time * 4 + j) * focusPins : 1;
+    star(sx, sy, 7 * U * hl, '#ffe3a1');
+    if (pxPerT(g) * meanGap(g) > 34 * U) { x.font = SERIF(11 * U, 500, 'italic'); x.fillStyle = 'rgba(255,240,210,0.9)'; x.textAlign = 'left'; x.fillText('½ + ' + g.toFixed(2) + 'i', sx + 12 * U, sy + 4 * U); }
+  }
+  // 粒子
+  fx.forEach((p) => { const k = p.age / p.life; const sx = SX(p.sig) + p.vx * p.age * U, sy = SY(p.t) + p.vy * p.age * U + 40 * p.age * p.age * U; x.globalAlpha = (1 - k) * alpha; x.fillStyle = '#ffe3a1'; x.beginPath(); x.arc(sx, sy, 2 * U, 0, TAU); x.fill(); });
+  x.globalAlpha = 1;
+  // 地圖邊緣暗角
+  const vg = x.createRadialGradient(MAP.x + MAP.w / 2, MAP.y + MAP.h / 2, Math.min(MAP.w, MAP.h) * 0.35, MAP.x + MAP.w / 2, MAP.y + MAP.h / 2, Math.max(MAP.w, MAP.h) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)'); x.fillStyle = vg; x.fillRect(MAP.x, MAP.y, MAP.w, MAP.h);
+  x.restore();
+}
+function star(cx, cy, r, col) {
+  x.save(); x.translate(cx, cy);
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, r * 3); g.addColorStop(0, 'rgba(255,227,161,0.55)'); g.addColorStop(1, 'rgba(255,227,161,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r * 3, 0, TAU); x.fill();
+  x.fillStyle = col; x.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr2 = i % 2 ? r * 0.38 : r; x.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); }
+  x.closePath(); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 0, r * 0.25, 0, TAU); x.fill(); x.restore();
+}
+// 黃銅透鏡
+function drawLens() {
+  const cx = SX(lens.sig), cy = SY(lens.t), r = lens.r;
+  x.save();
+  // 外圈
+  x.lineWidth = 6 * U; x.strokeStyle = '#3a2c12'; x.beginPath(); x.arc(cx, cy, r + 3 * U, 0, TAU); x.stroke();
+  const rg = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); rg.addColorStop(0, '#f3dc9c'); rg.addColorStop(0.5, BRASS); rg.addColorStop(1, '#7a5a22');
+  x.lineWidth = 4 * U; x.strokeStyle = rg; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.stroke();
+  // 刻度
+  x.strokeStyle = 'rgba(243,220,156,0.7)'; x.lineWidth = 1 * U;
+  for (let i = 0; i < 24; i++) { const a = i * TAU / 24, l = i % 6 ? 4 : 8; x.beginPath(); x.moveTo(cx + Math.cos(a) * (r - 2 * U), cy + Math.sin(a) * (r - 2 * U)); x.lineTo(cx + Math.cos(a) * (r - (2 + l) * U), cy + Math.sin(a) * (r - (2 + l) * U)); x.stroke(); }
+  // 安靜程度弧（越接近零點越滿）
+  const q = clamp(1 - Math.log(1 + lens.m) / Math.log(4), 0, 1);
+  x.strokeStyle = `rgba(255,236,180,${0.3 + 0.7 * q})`; x.lineWidth = 3 * U; x.beginPath(); x.arc(cx, cy, r + 9 * U, -Math.PI / 2, -Math.PI / 2 + q * TAU); x.stroke();
+  // 指針：ζ(s) 的方向
+  const len = (r - 16 * U) * clamp(lens.m / (lens.m + 0.4), 0.15, 1);
+  x.strokeStyle = 'rgba(255,255,255,0.9)'; x.lineWidth = 2 * U; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(-lens.ang) * len, cy + Math.sin(-lens.ang) * len); x.stroke();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, 2.5 * U, 0, TAU); x.fill();
+  // 十字
+  x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(cx - r * 0.3, cy); x.lineTo(cx - 6 * U, cy); x.moveTo(cx + 6 * U, cy); x.lineTo(cx + r * 0.3, cy); x.moveTo(cx, cy - r * 0.3); x.lineTo(cx, cy - 6 * U); x.moveTo(cx, cy + 6 * U); x.lineTo(cx, cy + r * 0.3); x.stroke();
+  // 鎖定進度
+  if (lens.dwell > 0) { x.strokeStyle = '#ffe3a1'; x.lineWidth = 4 * U; x.beginPath(); x.arc(cx, cy, 14 * U, -Math.PI / 2, -Math.PI / 2 + lens.dwell * TAU); x.stroke(); }
+  // 讀數
+  x.font = SERIF(11 * U, 500, 'italic'); x.textAlign = 'center'; x.fillStyle = 'rgba(255,240,210,0.85)';
+  const s = `s = ${lens.sig.toFixed(2)} + ${Math.max(0, lens.t).toFixed(2)}i`;
+  x.fillText(s, cx, cy + r + 24 * U);
+  x.font = SANS(10 * U, 600); x.fillStyle = 'rgba(255,240,210,0.6)'; x.fillText('|ζ(s)| = ' + lens.m.toFixed(lens.m < 0.1 ? 3 : 2), cx, cy + r + 38 * U);
+  x.restore();
+}
+
+/* ---------- 下方面板：數線上的波 ---------- */
+function panelFrame() {
+  x.fillStyle = INK2; x.fillRect(PAN.x, PAN.y, PAN.w, PAN.h);
+  grainOver(PAN.x, PAN.y, PAN.w, PAN.h);
+  x.strokeStyle = 'rgba(201,164,92,0.6)'; x.lineWidth = 1.5 * U;
+  x.beginPath(); if (PORT) { x.moveTo(PAN.x, PAN.y + 0.5); x.lineTo(PAN.x + PAN.w, PAN.y + 0.5); } else { x.moveTo(PAN.x + 0.5, 0); x.lineTo(PAN.x + 0.5, H); } x.stroke();
+}
+function graphBox() {
+  const pad = 16 * U, capH = PORT ? 0 : 0;
+  // 回傳數線區域（字幕放上方）
+  if (PORT) return { x: PAN.x + pad, y: PAN.y + PAN.h * 0.5, w: PAN.w - pad * 2, h: PAN.h * 0.42 };
+  return { x: PAN.x + pad, y: PAN.y + H * 0.56, w: PAN.w - pad * 2, h: H * 0.36 };
+}
+function drawNumberLine(box, opts = {}) {
+  const { x: bx, y: by, w: bw, h: bh } = box;
+  const XM = mode === 'run' ? 62 : 31, X0 = 1.5;
+  const base = by + bh - 40 * U, top = by + 6 * U, ch = base - top;
+  // tilt：0＝原本的階梯；1＝扣掉平滑平均，只看「上下擺動」（放大看）
+  const u = ease(tilt), amp = mode === 'run' ? 8 : 5.5, lo = lerp(0, -amp, u), hi = lerp(XM + 2, amp, u);
+  const X = (v) => bx + (v - X0) / (XM - X0) * bw;
+  const Yr = (xv, v) => base - (clamp(v - u * xv, lo - 1, hi + 1) - lo) / (hi - lo) * ch; // v 是原本的值
+  const Y = (v) => base - (v - lo) / (hi - lo) * ch;
+  x.font = SANS(10 * U, 700); x.textAlign = 'left'; x.fillStyle = 'rgba(232,207,143,0.65)'; x.globalAlpha = Math.abs(tilt - 0.5) * 2; x.fillText(tr(tilt > 0.5 ? 'numberLine2' : 'numberLine').toUpperCase(), bx, by - 4 * U); x.globalAlpha = 1;
+  // 軸
+  x.strokeStyle = 'rgba(239,230,210,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(bx, base); x.lineTo(bx + bw, base); x.stroke();
+  const sieveDone = (sieve && sieve.done) || mode === 'run';
+  // 平滑平均（虛線）
+  x.setLineDash([4 * U, 4 * U]); x.strokeStyle = 'rgba(127,211,240,0.55)'; x.lineWidth = 1.2 * U; x.beginPath(); x.moveTo(X(X0), Yr(X0, X0)); x.lineTo(X(XM), Yr(XM, XM)); x.stroke(); x.setLineDash([]);
+  // 真正的質數階梯（淡）
+  if (sieveDone) {
+    x.strokeStyle = gammas.length ? 'rgba(239,230,210,0.22)' : 'rgba(239,230,210,0.8)'; x.lineWidth = (gammas.length ? 3 : 2) * U; x.lineJoin = 'miter'; x.beginPath();
+    let acc = 0; x.moveTo(X(X0), Yr(X0, 0));
+    for (let n = 2; n <= XM; n++) { const v = psiTrue(n); if (v !== acc) { x.lineTo(X(n), Yr(n, acc)); x.lineTo(X(n), Yr(n, v)); acc = v; } }
+    x.lineTo(X(XM), Yr(XM, acc)); x.stroke();
+  }
+  // 質數刻度
+  let lastLab = -1e9;
+  for (const p of PRIMES) {
+    if (p > XM) break; const px = X(p), lit = litPrimes.has(p) && time >= (primeLitT[p] || 0);
+    if (lit) { const yy = Yr(p, psiTrue(p)); const g = x.createLinearGradient(0, base, 0, yy); g.addColorStop(0, 'rgba(255,227,161,0.35)'); g.addColorStop(1, 'rgba(255,227,161,0)'); x.fillStyle = g; x.fillRect(px - 1, yy, 2, base - yy); }
+    x.strokeStyle = lit ? '#ffe3a1' : 'rgba(239,230,210,0.45)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px, base); x.lineTo(px, base + 5 * U); x.stroke();
+    if (sieveDone && px - lastLab > (p < 10 ? 12 : 17) * U) {
+      lastLab = px; x.font = SERIF((lit ? 11.5 : 10) * U, lit ? 700 : 500); x.textAlign = 'center'; x.fillStyle = lit ? '#ffe3a1' : 'rgba(239,230,210,0.45)'; x.fillText(p, px, base + 17 * U);
+    }
+    if (lit) { const age = time - primeLitT[p]; if (age < 1.2) { x.strokeStyle = `rgba(255,227,161,${1 - age / 1.2})`; x.lineWidth = 2 * U; x.beginPath(); x.arc(px, Yr(p, psiTrue(p)), (5 + age * 22) * U, 0, TAU); x.stroke(); } }
+  }
+  if (!gammas.length) { if (sieveDone && mode !== 'run' && tilt < 0.05) { x.font = SERIF(11.5 * U, 500, 'italic'); x.textAlign = 'left'; x.fillStyle = 'rgba(127,211,240,0.8)'; x.fillText(tr('avg'), X(XM * 0.52), Yr(XM * 0.52, XM * 0.52) - 18 * U); x.fillStyle = 'rgba(239,230,210,0.8)'; x.fillText(tr('stairs'), X(XM * 0.1), Yr(XM * 0.1, XM * 0.45)); } return; }
+  // 新加入那道波
+  const n = Math.round(bw / 1.5);
+  if (newWave && newWaveT < 2.4) {
+    x.globalAlpha = clamp(1 - (newWaveT - 1.4), 0, 1); x.strokeStyle = '#7fd3f0'; x.lineWidth = 1.5 * U; x.beginPath();
+    for (let i = 0; i <= n; i++) { const xv = X0 + (XM - X0) * i / n, y = Yr(xv, xv + oneWave(xv, newWave) * 2.2); i ? x.lineTo(bx + i * 1.5, y) : x.moveTo(bx, y); }
+    x.stroke(); x.globalAlpha = 1;
+  }
+  // 重建出來的曲線
+  x.save(); x.beginPath(); x.rect(bx - 2, top - 4 * U, bw + 4, base - top + 6 * U); x.clip();
+  x.shadowColor = 'rgba(255,210,120,0.6)'; x.shadowBlur = 8 * U;
+  x.strokeStyle = '#ffe3a1'; x.lineWidth = 2 * U; x.lineJoin = 'round'; x.beginPath();
+  for (let i = 0; i <= n; i++) { const xv = X0 + (XM - X0) * i / n, y = Yr(xv, psiK(xv, gammas, waveFade)); i ? x.lineTo(bx + i * 1.5, y) : x.moveTo(bx, y); }
+  x.stroke(); x.restore();
+  x.font = SERIF(12.5 * U, 600, 'italic'); x.textAlign = 'left'; x.fillStyle = BRASS2;
+  x.fillText(`${gammas.length} ${MicroGame.t({ en: gammas.length === 1 ? 'zero' : 'zeros', zh: '個零點' })} → ${[...litPrimes].filter((p) => p <= XM && time >= (primeLitT[p] || 0)).length} ${tr('primesLit')}`, bx, by + bh - 4 * U);
+}
+function drawCaption(textKey, vars, box, withNext) {
+  const text = tr(textKey, vars);
+  const k = clamp(captionT / 0.5, 0, 1);
+  x.globalAlpha = k; x.fillStyle = IVORY; x.font = SERIF(15.5 * U, 500);
+  const lines = wrapText(text, box.x, box.y, box.w, 22 * U, 'left');
+  x.globalAlpha = 1;
+  return lines;
+}
+function chapterLabel(ch, a, b) {
+  x.font = SANS(10.5 * U, 700); x.fillStyle = BRASS; x.textAlign = 'left';
+  x.fillText(tr('ch' + ch).toUpperCase(), a, b);
+}
+function button(id, label, cx, cy, w, h, primary) {
+  btns.push({ id, x: cx - w / 2, y: cy - h / 2, w, h });
+  x.save();
+  if (primary) {
+    const g = x.createLinearGradient(0, cy - h / 2, 0, cy + h / 2); g.addColorStop(0, '#f1d48c'); g.addColorStop(1, '#b98a3a');
+    x.fillStyle = '#5a3f12'; rr(cx - w / 2, cy - h / 2 + 3 * U, w, h, h / 2); x.fill();
+    x.fillStyle = g; rr(cx - w / 2, cy - h / 2, w, h, h / 2); x.fill();
+    x.fillStyle = '#2a1c06';
+  } else {
+    x.strokeStyle = 'rgba(232,207,143,0.6)'; x.lineWidth = 1.5 * U; rr(cx - w / 2, cy - h / 2, w, h, h / 2); x.stroke();
+    x.fillStyle = BRASS2;
+  }
+  x.font = SANS(15 * U, 700); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, cx, cy + 1); x.textBaseline = 'alphabetic';
+  x.restore();
+}
+
+/* ---------- 章一畫面 ---------- */
+function sieveRect() { return PORT ? { x: 20 * U, y: 70 * U, w: W - 40 * U, h: MAP.h - 90 * U } : { x: 24 * U, y: 30 * U, w: MAP.w - 48 * U, h: H - 60 * U }; }
+function drawSieve() {
+  const R = sieveRect(), cols = PORT ? 6 : 10, rows = Math.ceil(60 / cols);
+  const cw = R.w / cols, ch = R.h / rows, sz = Math.min(cw, ch) * 0.84;
+  const sv = sieve;
+  sv.cells.forEach((c, i) => {
+    const cx = R.x + (i % cols + 0.5) * cw, cy = R.y + (Math.floor(i / cols) + 0.5) * ch;
+    c.cx = cx; c.cy = cy; c.sz = sz;
+    let sh = 0; if (c.shake > 0) { c.shake -= 1 / 60; sh = Math.sin(time * 60) * 4 * U * c.shake; }
+    const crossed = c.x && time >= c.t, want = !sv.done && c.n === sv.want && STORY[step].cap === 'c1tap';
+    const lit = c.p && (c.pt == null || time >= c.pt);
+    x.save(); x.translate(cx + sh, cy);
+    // 牌
+    x.fillStyle = lit ? 'rgba(255,227,161,0.16)' : crossed ? 'rgba(255,255,255,0.02)' : 'rgba(239,230,210,0.06)';
+    rr(-sz / 2, -sz / 2, sz, sz, 8 * U); x.fill();
+    x.strokeStyle = lit ? 'rgba(255,227,161,0.9)' : want ? `rgba(255,227,161,${0.5 + 0.5 * Math.sin(time * 6)})` : 'rgba(239,230,210,0.14)';
+    x.lineWidth = (lit || want ? 2 : 1) * U; x.stroke();
+    x.font = SERIF(sz * 0.42, lit ? 700 : 500); x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = lit ? '#ffe3a1' : crossed ? 'rgba(239,230,210,0.18)' : IVORY;
+    x.fillText(c.n, 0, 1); x.textBaseline = 'alphabetic';
+    if (crossed) { const k = clamp((time - c.t) / 0.25, 0, 1); x.strokeStyle = 'rgba(201,90,80,0.8)'; x.lineWidth = 2 * U; x.beginPath(); x.moveTo(-sz * 0.3, sz * 0.3); x.lineTo(-sz * 0.3 + sz * 0.6 * k, sz * 0.3 - sz * 0.6 * k); x.stroke(); }
+    x.restore();
+  });
+}
+
+/* ---------- 章四畫面 ---------- */
+function wiRect() { return PORT ? { x: 0, y: 0, w: W, h: MAP.h } : { x: 0, y: 0, w: MAP.w, h: H }; }
+function wiCoords() {
+  const R = wiRect(), sx0 = R.x + R.w * 0.14, sx1 = R.x + R.w * 0.86, ty0 = R.y + R.h - 40 * U, ty1 = R.y + 60 * U;
+  return { R, sx: (b) => sx0 + b * (sx1 - sx0), sy: (g) => ty0 + (g - 10) / (ZEROS[9] + 3 - 10) * (ty1 - ty0), sx0, sx1, ty0, ty1, binv: (px) => (px - sx0) / (sx1 - sx0) };
+}
+function drawWhatif() {
+  const C = wiCoords(), R = C.R;
+  x.fillStyle = '#0d1122'; x.fillRect(R.x, R.y, R.w, R.h);
+  // 臨界帶
+  x.fillStyle = 'rgba(232,207,143,0.05)'; x.fillRect(C.sx(0), R.y, C.sx(1) - C.sx(0), R.h);
+  x.setLineDash([3 * U, 5 * U]); x.strokeStyle = 'rgba(232,207,143,0.4)'; x.lineWidth = 1.2 * U;
+  for (const b of [0, 1]) { x.beginPath(); x.moveTo(C.sx(b), R.y); x.lineTo(C.sx(b), R.y + R.h); x.stroke(); }
+  x.setLineDash([]);
+  x.strokeStyle = BRASS2; x.lineWidth = 1.6 * U; x.beginPath(); x.moveTo(C.sx(0.5), R.y); x.lineTo(C.sx(0.5), R.y + R.h); x.stroke();
+  x.font = SERIF(13 * U, 600, 'italic'); x.fillStyle = BRASS2; x.textAlign = 'center'; x.fillText('Re(s) = ½', C.sx(0.5), R.y + 30 * U);
+  x.font = SANS(10 * U, 600); x.fillStyle = 'rgba(232,207,143,0.6)'; x.fillText('Re 0', C.sx(0), R.y + R.h - 12 * U); x.fillText('Re 1', C.sx(1), R.y + R.h - 12 * U);
+  whatif.beads.forEach((bd, i) => {
+    const y = C.sy(bd.g), off = Math.abs(bd.b - 0.5) > 1e-3;
+    if (off) {
+      x.strokeStyle = 'rgba(255,140,120,0.5)'; x.setLineDash([2 * U, 4 * U]); x.beginPath(); x.moveTo(C.sx(bd.b), y); x.lineTo(C.sx(1 - bd.b), y); x.stroke(); x.setLineDash([]);
+      star(C.sx(1 - bd.b), y, 6 * U, 'rgba(255,170,150,0.7)');
+      star(C.sx(bd.b), y, 8 * U, '#ff9b85');
+    } else star(C.sx(0.5), y, 7 * U, '#ffe3a1');
+    if (i === 0 && !whatif.moved) { const a = 0.5 + 0.5 * Math.sin(time * 4); x.fillStyle = `rgba(255,227,161,${a})`; x.font = SANS(20 * U, 700); x.fillText('⟷', C.sx(0.5) + 34 * U, y + 7 * U); }
+  });
+}
+function drawDrift(box) {
+  const { x: bx, y: by, w: bw, h: bh } = box, mid = by + bh / 2, ymax = 3;
+  x.font = SANS(10 * U, 700); x.textAlign = 'left'; x.fillStyle = 'rgba(232,207,143,0.65)'; x.fillText(tr('c4graph').toUpperCase(), bx, by - 4 * U);
+  x.strokeStyle = 'rgba(239,230,210,0.25)'; x.lineWidth = 1; x.beginPath(); x.moveTo(bx, mid); x.lineTo(bx + bw, mid); x.stroke();
+  x.fillStyle = 'rgba(127,211,240,0.08)'; x.fillRect(bx, mid - bh * 0.5 * (1.2 / ymax), bw, bh * (1.2 / ymax));
+  x.font = SANS(9.5 * U, 600); x.fillStyle = 'rgba(239,230,210,0.45)'; x.textAlign = 'right'; x.fillText(tr('c4x'), bx + bw, by + bh + 12 * U);
+  const n = Math.round(bw / 1.5);
+  x.save(); x.beginPath(); x.rect(bx, by, bw, bh); x.clip();
+  x.strokeStyle = whatif.maxOff > 0.02 ? '#ff9b85' : IVORY; x.lineWidth = 1.6 * U; x.beginPath();
+  for (let i = 0; i <= n; i++) { const lx = 1 + 11 * i / n, v = driftAt(lx), y = mid - clamp(v, -ymax * 2, ymax * 2) / ymax * bh / 2; i ? x.lineTo(bx + i * 1.5, y) : x.moveTo(bx, y); }
+  x.stroke(); x.restore();
+}
+
+/* ---------- 標題 ---------- */
+let titleCam = 0;
+function drawTitle() {
+  // 背景：慢慢往上漂的 ζ 地圖（全部揭開）
+  const save1 = { ...cam }, saveMode = mode;
+  mode = 'title'; cam = { t: window.__cover ? 27.5 : 12 + (time * 0.25) % 40, sig: 0.5 };
+  const full = { ...MAP }; MAP = { x: 0, y: 0, w: W, h: H };
+  drawMap(1, { full: true });
+  for (let i = 0; i < 30; i++) { const g = ZEROS[i]; const sy = SY(g); if (sy > -20 && sy < H + 20) star(SX(0.5), sy, 5 * U, 'rgba(255,227,161,0.9)'); }
+  MAP = full; cam = save1; mode = saveMode;
+  const vg = x.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, Math.max(W, H) * 0.7); vg.addColorStop(0, 'rgba(8,10,20,0.72)'); vg.addColorStop(1, 'rgba(8,10,20,0.35)'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  btns = [];
+  const cy = H * (PORT ? 0.24 : 0.22);
+  x.textAlign = 'center';
+  x.font = SERIF(46 * U, 600, 'italic'); x.fillStyle = IVORY; x.fillText(tr('title'), W / 2, cy);
+  x.strokeStyle = BRASS; x.lineWidth = 1 * U; x.beginPath(); x.moveTo(W / 2 - 90 * U, cy + 18 * U); x.lineTo(W / 2 + 90 * U, cy + 18 * U); x.stroke();
+  star(W / 2, cy + 18 * U, 5 * U, '#ffe3a1');
+  x.font = SERIF(15 * U, 500); x.fillStyle = DIM; wrapText(window.__cover ? 'Find the zeros. Rebuild the primes.' : tr('sub'), W / 2, cy + 48 * U, Math.min(W - 60 * U, 340 * U), 21 * U);
+  if (window.__cover) return;
+  const by = H * (PORT ? 0.66 : 0.6);
+  const st = save.story;
+  button('story', st >= 99 ? tr('replay') : st > 0 ? tr('resume') : tr('begin'), W / 2, by, 250 * U, 52 * U, true);
+  if (st >= 99) button('run', tr('run'), W / 2, by + 64 * U, 250 * U, 46 * U, false);
+  else { x.font = SANS(12 * U, 600); x.fillStyle = 'rgba(232,207,143,0.45)'; x.fillText(tr('runLocked'), W / 2, by + 62 * U); }
+  const best = Math.max(save.best, hostBest);
+  if (best) { x.font = SANS(12 * U, 600); x.fillStyle = 'rgba(239,230,210,0.6)'; x.fillText(tr('best', { n: best }), W / 2, by + 108 * U); }
+  button('sound', save.sound ? '♪' : '×', 34 * U, H - 40 * U, 44 * U, 44 * U, false);
+}
+
+/* ---------- 故事畫面 ---------- */
+function drawStory() {
+  const s = cur(); btns = []; nextBtn = null;
+  // 上半：依場景
+  if (s.scene === 'sieve') { x.fillStyle = '#0d1122'; x.fillRect(MAP.x, MAP.y, MAP.w, MAP.h); drawSieve(); }
+  else if (s.scene === 'map') { drawMap(1); drawLens(); if (idleT > 9 && s.cap === 'c2b' && !pinned.length) { x.font = SERIF(15 * U, 500, 'italic'); x.fillStyle = `rgba(255,227,161,${0.5 + 0.5 * Math.sin(time * 3)})`; x.textAlign = 'center'; x.fillText('↑ ' + tr('c2hint'), MAP.x + MAP.w / 2, MAP.y + 40 * U); } }
+  else if (s.scene === 'whatif') drawWhatif();
+  else if (s.scene === 'finale') { const c0 = cam.t; cam.t = 26 + Math.sin(time * 0.2) * 3; drawMap(1, { full: true }); cam.t = c0; x.fillStyle = 'rgba(8,10,20,0.6)'; x.fillRect(MAP.x, MAP.y, MAP.w, MAP.h); for (let i = 0; i < 12; i++) { const c1 = cam.t; cam.t = 26 + Math.sin(time * 0.2) * 3; const sy = SY(ZEROS[i]); star(SX(0.5), sy, 6 * U, '#ffe3a1'); cam.t = c1; } }
+  // 下半：面板
+  panelFrame();
+  const pad = 18 * U, cx = PAN.x + pad, cw = PAN.w - pad * 2;
+  chapterLabel(s.ch, cx, PAN.y + 26 * U);
+  const vars = { n: s.cap === 'c1tap' ? sieve.want : 10 - pinned.length };
+  const capY = PAN.y + 50 * U;
+  const lines = drawCaption(s.cap, vars, { x: cx, y: capY, w: cw }, s.next);
+  // 圖
+  if (s.scene === 'map' || (s.scene === 'sieve' && sieve.done && step >= 3)) {
+    const top = capY + lines * 22 * U + 22 * U;
+    const gb = { x: cx, y: top, w: cw, h: PAN.y + PAN.h - 8 * U - top };
+    if (gb.h > 80 * U) drawNumberLine(gb);
+  } else if (s.scene === 'whatif') {
+    const top = capY + lines * 22 * U + 26 * U, gb = { x: cx, y: top, w: cw, h: Math.max(40 * U, PAN.y + PAN.h - top - (s.next ? 70 : 24) * U) };
+    drawDrift(gb);
+  }
+  // 按鈕
+  if (s.next || s.end) {
+    const k = clamp((captionT - 0.6) / 0.4, 0, 1);
+    x.globalAlpha = k;
+    const by = PAN.y + PAN.h - 34 * U;
+    if (s.end) { button('run', tr('startRun'), PAN.x + PAN.w / 2 - (PORT ? 0 : 0), by - 50 * U, Math.min(cw, 260 * U), 46 * U, true); button('menu', tr('menu'), PAN.x + PAN.w / 2, by + 4 * U, 140 * U, 38 * U, false); }
+    else button('next', tr('next') + ' →', PAN.x + PAN.w - pad - 55 * U, PAN.y + PAN.h - 30 * U, 110 * U, 40 * U, true);
+    x.globalAlpha = 1;
+  }
+  // 進度點
+  x.fillStyle = 'rgba(232,207,143,0.25)';
+  for (let i = 1; i <= 5; i++) { x.fillStyle = i <= s.ch ? BRASS : 'rgba(232,207,143,0.25)'; x.beginPath(); x.arc(PAN.x + PAN.w - pad - (5 - i) * 12 * U, PAN.y + 22 * U, 3 * U, 0, TAU); x.fill(); }
+  button('home', '⌂', MAP.x + 30 * U, MAP.y + MAP.h - 30 * U, 40 * U, 40 * U, false);
+}
+
+/* ---------- 驗證挑戰畫面 ---------- */
+function drawRun() {
+  btns = [];
+  drawMap(1); drawLens();
+  panelFrame();
+  const pad = 18 * U, cx = PAN.x + pad, cw = PAN.w - pad * 2;
+  // 已驗證
+  x.textAlign = 'left'; x.font = SANS(10.5 * U, 700); x.fillStyle = BRASS; x.fillText(tr('verified').toUpperCase(), cx, PAN.y + 24 * U);
+  x.font = SERIF(34 * U, 600); x.fillStyle = IVORY; x.fillText(run.verified, cx, PAN.y + 58 * U);
+  // Turing 計數
+  const below = ZEROS.filter((g) => g < lens.t).length, foundBelow = pinned.filter((i) => ZEROS[i] < lens.t).length, miss = below - foundBelow;
+  x.font = SERIF(13 * U, 500); x.fillStyle = DIM; x.textAlign = 'left';
+  x.fillText(tr('below', { a: below }), cx + 80 * U, PAN.y + 40 * U);
+  x.fillStyle = miss > 0 ? '#ff9b85' : '#bfe8c8'; x.font = SERIF(13 * U, 600);
+  x.fillText(miss > 0 ? tr('missing', { n: miss }) : tr('found', { b: foundBelow }) + ' ✓', cx + 80 * U, PAN.y + 58 * U);
+  // 燈油
+  const lw = cw, ly = PAN.y + 74 * U;
+  x.fillStyle = 'rgba(255,255,255,0.08)'; rr(cx, ly, lw, 8 * U, 4 * U); x.fill();
+  const lg = x.createLinearGradient(cx, 0, cx + lw, 0); lg.addColorStop(0, '#b9802f'); lg.addColorStop(1, '#ffe3a1');
+  x.fillStyle = run.lamp < 25 ? `rgba(255,140,120,${0.6 + 0.4 * Math.sin(time * 8)})` : lg; rr(cx, ly, Math.max(8 * U, lw * run.lamp / 100), 8 * U, 4 * U); x.fill();
+  x.font = SANS(9.5 * U, 700); x.fillStyle = 'rgba(232,207,143,0.6)'; x.fillText(tr('lamp').toUpperCase(), cx, ly + 22 * U);
+  const gb = graphBox(); if (PORT) { gb.y = PAN.y + 118 * U; gb.h = PAN.h - 150 * U; } else { gb.y = H * 0.4; gb.h = H * 0.45; }
+  if (gb.h > 30 * U) drawNumberLine(gb);
+  if (run.t < 6) { x.fillStyle = 'rgba(8,10,20,0.75)'; rr(MAP.x + 14 * U, MAP.y + 14 * U, MAP.w - 28 * U, 64 * U, 10 * U); x.fill(); x.font = SERIF(13.5 * U, 500); x.fillStyle = IVORY; wrapText(tr('vrHelp'), MAP.x + 26 * U, MAP.y + 38 * U, MAP.w - 52 * U, 19 * U, 'left'); }
+  if (run.over) drawRunOver();
+  else button('home', '⌂', MAP.x + 30 * U, MAP.y + MAP.h - 30 * U, 40 * U, 40 * U, false);
+}
+function drawRunOver() {
+  run.overT += 1 / 60; const k = clamp(run.overT / 0.6, 0, 1);
+  x.fillStyle = `rgba(8,10,20,${0.93 * k})`; x.fillRect(0, 0, W, H); x.globalAlpha = k; btns = [];
+  const cy = H * 0.26; x.textAlign = 'center';
+  x.font = SERIF(18 * U, 500, 'italic'); x.fillStyle = DIM; x.fillText(tr('overT'), W / 2, cy);
+  x.font = SERIF(76 * U, 600); x.fillStyle = '#ffe3a1'; x.fillText(run.verified, W / 2, cy + 80 * U);
+  x.font = SERIF(17 * U, 500); x.fillStyle = IVORY; x.fillText(tr('overA'), W / 2, cy + 108 * U);
+  x.font = SERIF(15 * U, 500, 'italic'); x.fillStyle = BRASS2; x.fillText(tr('overB', { t: run.maxT.toFixed(2) }), W / 2, cy + 134 * U);
+  if (run.newBest) { x.font = SANS(13 * U, 800); x.fillStyle = '#ffb3a1'; x.fillText(tr('newBest'), W / 2, cy + 160 * U); }
+  if (run.overT > 0.8) { button('run', tr('again'), W / 2, H * 0.68, 220 * U, 50 * U, true); button('menu', tr('menu'), W / 2, H * 0.68 + 60 * U, 140 * U, 40 * U, false); }
+  x.globalAlpha = 1;
+}
+
+function render() {
+  x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  bg();
+  if (scene === 'title') drawTitle();
+  else if (scene === 'story') drawStory();
+  else if (scene === 'run') drawRun();
+}
+
+/* =========================================================================
+   輸入
+   ========================================================================= */
+let dragging = false, last = null, downAt = null;
+function hitBtn(px, py) { for (const b of btns) if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return b.id; return null; }
+function inMap(px, py) { return px >= MAP.x && px <= MAP.x + MAP.w && py >= MAP.y && py <= MAP.y + MAP.h; }
+function act(id) {
+  audio(); sfx.click();
+  if (id === 'story') startStory(save.story >= 99 ? 0 : save.story);
+  else if (id === 'run') startRun();
+  else if (id === 'menu' || id === 'home') { scene = 'title'; setHum(0, 1); }
+  else if (id === 'next') gotoStep(step + 1);
+  else if (id === 'sound') { save.sound = !save.sound; if (master) master.gain.value = save.sound ? 0.7 : 0; persist(); }
+}
+cv.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); audio();
+  const px = e.clientX, py = e.clientY;
+  const id = hitBtn(px, py); if (id) { act(id); return; }
+  if (scene === 'story') {
+    const s = cur();
+    if (s.scene === 'sieve' && s.cap === 'c1tap') { const c = sieve.cells.find((c) => Math.abs(c.cx - px) < c.sz / 2 && Math.abs(c.cy - py) < c.sz / 2); if (c) sieveTap(c.n); return; }
+    if (s.scene === 'whatif') { const C = wiCoords(); let bi = -1, bd = 40 * U; whatif.beads.forEach((b, i) => { const d = Math.hypot(C.sx(b.b) - px, C.sy(b.g) - py); if (d < bd) { bd = d; bi = i; } }); whatif.drag = bi; last = [px, py]; return; }
+  }
+  if ((scene === 'story' && cur().scene === 'map') || (scene === 'run' && !run.over)) { if (inMap(px, py)) { dragging = true; last = [px, py]; } }
+});
+cv.addEventListener('pointermove', (e) => {
+  const px = e.clientX, py = e.clientY;
+  if (scene === 'story' && cur().scene === 'whatif' && whatif.drag >= 0) {
+    const C = wiCoords(), b = clamp(C.binv(px), 0.03, 0.97); const bd = whatif.beads[whatif.drag]; bd.b = Math.abs(b - 0.5) < 0.025 ? 0.5 : b;
+    whatif.maxOff = Math.max(...whatif.beads.map((q) => Math.abs(q.b - 0.5)));
+    if (Math.abs(bd.b - 0.5) > 0.12 && !whatif.moved) { whatif.moved = true; unlockA('whatif'); sfx.warn(); }
+    return;
+  }
+  if (!dragging || !last) return;
+  const dx = px - last[0], dy = py - last[1]; last = [px, py];
+  lens.sig = clamp(lens.sig + dx / pxPerSig() * 1.1, -0.55, 1.55);
+  lens.t = Math.max(0.3, lens.t - dy / pxPerT(lens.t) * 1.1);
+});
+addEventListener('pointerup', () => { dragging = false; last = null; if (whatif) whatif.drag = -1; });
+addEventListener('keydown', (e) => {
+  if (scene === 'title' && (e.code === 'Enter' || e.code === 'Space')) act('story');
+  if (scene === 'story' && (cur().next) && (e.code === 'Enter' || e.code === 'Space' || e.code === 'ArrowRight')) act('next');
+  const k = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
+  if (k && (scene === 'run' || (scene === 'story' && cur().scene === 'map'))) { lens.sig = clamp(lens.sig + k[0] * 0.04, -0.55, 1.55); lens.t = Math.max(0.3, lens.t + k[1] * 0.5); }
+});
+
+/* ---------- 主迴圈 ---------- */
+let lastT = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (!window.__pause) { update(dt); render(); } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+// 預先算開頭幾帶
+for (let k = 0; k < 10; k++) requestBand(k);
+
+window.__ra = { ZEROS, zeta, get scene() { return scene; }, get step() { return step; }, gotoStep, startStory, startRun, act, update, render, get lens() { return lens; }, get pinned() { return pinned; }, pin, addZero, get sieve() { return sieve; }, sieveTap, get whatif() { return whatif; }, get run() { return run; }, pumpBands, get litPrimes() { return litPrimes; }, STORY, set fullReveal(v) { fullReveal = v; }, SX, SY, get cam() { return cam; } };
+</script>
+</body>
+</html>

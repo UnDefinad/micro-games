@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rune Siege</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d1a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #scene { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #ui { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+<script src="../../sdk/microgame.js"></script>
+<script>/*PFX*/</script>
+</head>
+<body>
+<canvas id="scene" width="400" height="225"></canvas>
+<canvas id="ui"></canvas>
+<script>
+'use strict';
+/* =========================================================================
+   RUNE SIEGE — 符文守城
+   選 1–3 顆符文組合成法術，守住城牆。19 種法術可以發現，元素之間會產生反應。
+   場景是 400×225 的像素畫面（特效來自 pixelfx），介面用高解析度畫布畫在上面。
+   ========================================================================= */
+
+/* ---------- 文字 ---------- */
+const T = {
+  title: { en: 'RUNE SIEGE', zh: '符文守城' },
+  tagline: { en: 'Combine runes. Discover spells. Hold the wall.', zh: '組合符文，發現法術，守住城牆。' },
+  play: { en: 'Play', zh: '開始' },
+  spellbook: { en: 'Spellbook', zh: '法術書' },
+  howto: { en: 'How to play', zh: '玩法' },
+  cast: { en: 'CAST', zh: '施放' },
+  unknown: { en: '???', zh: '？？？' },
+  wave: { en: 'Wave {n}', zh: '第 {n} 波' },
+  waveOf: { en: 'Wave {n}/{m}', zh: '第 {n}/{m} 波' },
+  endless: { en: 'Endless {n}', zh: '無盡 {n}' },
+  newSpell: { en: 'New spell!', zh: '發現新法術！' },
+  noMana: { en: 'Not enough mana', zh: '魔力不足' },
+  pickRunes: { en: 'Tap runes to combine them', zh: '點符文來組合法術' },
+  tapCast: { en: 'Now tap CAST', zh: '接著按「施放」' },
+  tip2: { en: 'Try two runes together — each combo is a different spell', zh: '試試兩顆符文一起放，每種組合都是不同法術' },
+  tipTarget: { en: 'Tap an enemy to aim at it', zh: '點敵人可以指定目標' },
+  tipBat: { en: 'Bats fly — ground spells miss them', zh: '蝙蝠會飛，地面法術打不到' },
+  tipKnight: { en: 'Knights are armoured — storm or steam breaks through', zh: '騎士有盔甲，雷電或蒸汽可以破甲' },
+  tipImp: { en: 'Imps are fireproof', zh: '小惡魔不怕火' },
+  tipGolem: { en: 'Golems can’t be knocked back', zh: '石像不會被擊退' },
+  boss: { en: 'The Hollow King approaches', zh: '空洞之王來了' },
+  chooseReward: { en: 'Choose a reward', zh: '選擇一項獎勵' },
+  waveClear: { en: 'Wave {n} cleared', zh: '第 {n} 波結束' },
+  gameOver: { en: 'The wall has fallen', zh: '城牆失守了' },
+  victory: { en: 'The wall holds!', zh: '城牆守住了！' },
+  victorySub: { en: 'Ten waves survived. Keep going in Endless mode?', zh: '撐過十波了。要繼續挑戰無盡模式嗎？' },
+  keepGoing: { en: 'Endless mode', zh: '無盡模式' },
+  retry: { en: 'Play again', zh: '再玩一次' },
+  menu: { en: 'Title', zh: '標題' },
+  resume: { en: 'Resume', zh: '繼續' },
+  restart: { en: 'Restart', zh: '重新開始' },
+  paused: { en: 'Paused', zh: '暫停' },
+  back: { en: 'Back', zh: '返回' },
+  score: { en: 'Score {n}', zh: '分數 {n}' },
+  best: { en: 'Best {n}', zh: '最佳 {n}' },
+  stats: { en: 'Reached wave {w}   Kills {k}   Score {s}', zh: '到達第 {w} 波　擊倒 {k}　分數 {s}' },
+  found: { en: 'Spells discovered {n}/{m}', zh: '已發現法術 {n}/{m}' },
+  addRune: { en: '+2 {e} runes', zh: '+2 顆{e}符文' },
+  addRuneD: { en: 'Add two {e} runes to your bag.', zh: '在符文袋裡加入兩顆{e}符文。' },
+  purge: { en: 'Purge {e}', zh: '移除{e}' },
+  purgeD: { en: 'Remove two {e} runes from your bag.', zh: '從符文袋移除兩顆{e}符文。' },
+  repair: { en: 'Repair', zh: '修補城牆' },
+  repairD: { en: 'Restore 8 wall HP.', zh: '城牆回復 8 點耐久。' },
+  bag: { en: 'Bag', zh: '符文袋' },
+  bookEmpty: { en: 'Spells you discover will be listed here.', zh: '發現的法術會列在這裡。' },
+  reshuffle: { en: 'Redraw', zh: '換牌' },
+  howtoText: {
+    en: ['Enemies march toward your wall from the right.', 'Tap 1 to 3 runes, then tap CAST. Each rune costs 1 mana.', 'Every combination is a different spell — 19 in all.', 'Elements react: freeze then smash for SHATTER, ice on burning for MELT.', 'After each wave, pick an upgrade. Survive 10 waves to win.'],
+    zh: ['敵人從右邊往你的城牆前進。', '點 1 到 3 顆符文，再按「施放」。每顆符文花 1 點魔力。', '每種組合都是不同的法術，總共 19 種。', '元素會產生反應：先冰凍再重擊會「碎裂」，冰打在燃燒的敵人身上會「融化」。', '每波結束後選一項強化。撐過 10 波就獲勝。'],
+  },
+  rxShatter: { en: 'SHATTER!', zh: '碎裂！' },
+  rxMelt: { en: 'MELT!', zh: '融化！' },
+  rxOverload: { en: 'OVERLOAD!', zh: '超載！' },
+  rxConduct: { en: 'CONDUCT!', zh: '導電！' },
+  immune: { en: 'IMMUNE', zh: '免疫' },
+  miss: { en: 'MISS', zh: '打不到' },
+};
+const tr = (k, v = {}) => MicroGame.t(T[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+const trL = (k) => { const v = T[k]; return v[MicroGame.lang] || v.en; };
+
+/* ---------- 元素 ---------- */
+const EL = {
+  F: { name: { en: 'Fire', zh: '火' }, col: '#ff6a3d', dark: '#7a1f12', glyph: ['...#....', '..##.#..', '..####..', '.######.', '.##..##.', '.#....#.', '..#..#..', '...##...'] },
+  I: { name: { en: 'Ice', zh: '冰' }, col: '#7fe0ff', dark: '#12406a', glyph: ['...#....', '.#.#.#..', '..###...', '#######.', '..###...', '.#.#.#..', '...#....', '........'] },
+  S: { name: { en: 'Storm', zh: '雷' }, col: '#ffe14d', dark: '#6a5512', glyph: ['....##..', '...##...', '..##....', '.#####..', '....##..', '...##...', '..##....', '.##.....'] },
+  E: { name: { en: 'Earth', zh: '岩' }, col: '#c99a5b', dark: '#4a3218', glyph: ['........', '...#....', '..###...', '..####..', '.#####..', '.######.', '########', '........'] },
+};
+const ELS = ['F', 'I', 'S', 'E'];
+const elName = (e) => MicroGame.t(EL[e].name);
+
+/* ---------- 法術 ----------
+   key：符文排序後的字串。每個法術有元素集合、是否打得到飛行敵人、目標方式。 */
+const SPELLS = {
+  F: { n: { en: 'Firebolt', zh: '火焰彈' }, els: 'F', air: true, kind: 'bolt' },
+  I: { n: { en: 'Frost Shard', zh: '冰晶' }, els: 'I', air: true, kind: 'bolt' },
+  S: { n: { en: 'Zap', zh: '電擊' }, els: 'S', air: true, kind: 'zap' },
+  E: { n: { en: 'Stone Spike', zh: '岩刺' }, els: 'E', air: false, kind: 'spike' },
+  FF: { n: { en: 'Flame Pillar', zh: '火柱' }, els: 'F', air: true, kind: 'pillar' },
+  II: { n: { en: 'Frost Nova', zh: '霜環' }, els: 'I', air: true, kind: 'nova' },
+  SS: { n: { en: 'Thunderbolt', zh: '落雷' }, els: 'S', air: true, kind: 'strike' },
+  EE: { n: { en: 'Quake', zh: '地震' }, els: 'E', air: false, kind: 'quake' },
+  FI: { n: { en: 'Steam Burst', zh: '蒸汽爆' }, els: 'FI', air: true, kind: 'steam' },
+  FS: { n: { en: 'Plasma Blast', zh: '電漿爆' }, els: 'FS', air: true, kind: 'plasma' },
+  EF: { n: { en: 'Magma Pool', zh: '熔岩池' }, els: 'FE', air: false, kind: 'magma' },
+  IS: { n: { en: 'Chain Lightning', zh: '連鎖閃電' }, els: 'IS', air: true, kind: 'chain' },
+  EI: { n: { en: 'Ice Spikes', zh: '冰刺陣' }, els: 'IE', air: false, kind: 'icespikes' },
+  ES: { n: { en: 'Thunderclap', zh: '雷鳴' }, els: 'SE', air: true, kind: 'clap' },
+  FFF: { n: { en: 'Meteor', zh: '隕石' }, els: 'F', air: true, kind: 'meteor' },
+  III: { n: { en: 'Blizzard', zh: '暴風雪' }, els: 'I', air: true, kind: 'blizzard' },
+  SSS: { n: { en: 'Tempest', zh: '雷暴' }, els: 'S', air: true, kind: 'tempest' },
+  EEE: { n: { en: 'Tectonic Slam', zh: '地殼重擊' }, els: 'E', air: false, kind: 'tectonic' },
+  PRISM: { n: { en: 'Prism Nova', zh: '稜光新星' }, els: 'FISE', air: true, kind: 'prism' },
+};
+const BOOK = Object.keys(SPELLS); // 19 個
+const keyOf = (runes) => runes.slice().sort().join('');
+function resolveSpell(runes) {
+  const k = keyOf(runes);
+  if (SPELLS[k]) return { id: k, power: 1, extra: null };
+  if (runes.length === 3) {
+    const c = {}; runes.forEach((r) => (c[r] = (c[r] || 0) + 1));
+    const pair = Object.keys(c).find((r) => c[r] === 2);
+    if (pair) { const extra = Object.keys(c).find((r) => c[r] === 1); return { id: pair + pair, power: 1.5, extra }; }
+    return { id: 'PRISM', power: 1, extra: null };
+  }
+  return null;
+}
+const spellName = (id) => MicroGame.t(SPELLS[id].n);
+
+/* ---------- 敵人 ---------- */
+const ENEMY = {
+  slime: { hp: 22, spd: 17, dmg: 1, cost: 1, w: 16, h: 12 },
+  runner: { hp: 14, spd: 38, dmg: 1, cost: 1, w: 12, h: 16 },
+  bat: { hp: 12, spd: 30, dmg: 1, cost: 2, w: 16, h: 9, fly: true },
+  knight: { hp: 46, spd: 13, dmg: 2, cost: 3, w: 16, h: 22, armor: 0.65 },
+  imp: { hp: 20, spd: 24, dmg: 1, cost: 2, w: 12, h: 15, fireImmune: true },
+  golem: { hp: 115, spd: 8, dmg: 3, cost: 5, w: 24, h: 28, heavy: true },
+  king: { hp: 420, spd: 5.5, dmg: 5, cost: 0, w: 34, h: 40, heavy: true, armor: 0.3, boss: true },
+};
+const UNLOCK = { slime: 1, runner: 2, bat: 3, knight: 4, imp: 6, golem: 7 };
+const TIP_FOR = { bat: 'tipBat', knight: 'tipKnight', imp: 'tipImp', golem: 'tipGolem' };
+
+/* ---------- 遺物 ---------- */
+const RELICS = {
+  kindling: { n: { en: 'Kindling', zh: '引火木' }, d: { en: 'Burning deals double damage.', zh: '燃燒傷害加倍。' }, icon: 'F' },
+  permafrost: { n: { en: 'Permafrost', zh: '永凍' }, d: { en: 'Freezes last 1.5s longer.', zh: '冰凍多持續 1.5 秒。' }, icon: 'I' },
+  conductor: { n: { en: 'Conductor', zh: '導體' }, d: { en: 'Lightning jumps to 2 more enemies.', zh: '閃電多跳 2 個敵人。' }, icon: 'S' },
+  bedrock: { n: { en: 'Bedrock', zh: '基岩' }, d: { en: '+8 max wall HP and fully repair.', zh: '城牆上限 +8，並完全修好。' }, icon: 'E' },
+  wellspring: { n: { en: 'Wellspring', zh: '湧泉' }, d: { en: '+2 max mana.', zh: '魔力上限 +2。' }, icon: 'M' },
+  quickening: { n: { en: 'Quickening', zh: '迅捷' }, d: { en: 'Mana regenerates 35% faster.', zh: '魔力恢復速度 +35%。' }, icon: 'M' },
+  echo: { n: { en: 'Echo Chamber', zh: '回音室' }, d: { en: '3-rune spells cast again at half power.', zh: '三符文法術會再施放一次（一半威力）。' }, icon: 'P' },
+  thrift: { n: { en: 'Spark Thrift', zh: '節能火花' }, d: { en: 'Single-rune spells are free.', zh: '單符文法術不耗魔力。' }, icon: 'P' },
+  glass: { n: { en: 'Glass Focus', zh: '玻璃聚焦' }, d: { en: '+35% spell damage, but −6 max wall HP.', zh: '法術傷害 +35%，但城牆上限 −6。' }, icon: 'P' },
+  pockets: { n: { en: 'Deep Pockets', zh: '大口袋' }, d: { en: 'Hold one more rune in your hand.', zh: '手上可以多拿一顆符文。' }, icon: 'P' },
+  volatile: { n: { en: 'Volatile', zh: '不穩定' }, d: { en: 'Overload explosions are twice as big.', zh: '超載爆炸範圍與傷害加倍。' }, icon: 'F' },
+  frostbite: { n: { en: 'Frostbite', zh: '凍傷' }, d: { en: 'Chilled and frozen enemies take +25% damage.', zh: '被冰緩或冰凍的敵人多受 25% 傷害。' }, icon: 'I' },
+};
+
+/* ---------- 畫面與座標 ---------- */
+const SW = 400, SH = 225, GROUND = 200, WALL_X = 62;
+const HAND_X = 50, HAND_Y = 104; // 法師手上的法杖寶石
+const sc = document.getElementById('scene'), sx = sc.getContext('2d', { willReadFrequently: true });
+const ui = document.getElementById('ui'), ux = ui.getContext('2d');
+let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0, BAND = 100, U = 1, PORTRAIT = false;
+function layout() {
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  ui.width = W * DPR; ui.height = H * DPR;
+  PORTRAIT = H > W * 1.05;
+  U = Math.max(0.8, Math.min(1.6, Math.min(W, H) / 400));
+  if (PORTRAIT) {
+    // 直向：戰場貼在 HUD 下方，下面全部給操作區（多出來的空間放法術速查表）
+    S = W / SW; OX = 0; OY = 58 * U;
+    BAND = Math.max(150, H - OY - SH * S);
+  } else {
+    BAND = Math.max(84, Math.min(130, H * 0.27));
+    // 橫向：填滿寬度，必要時裁掉上方的天空（最多約 40%），角色才夠大
+    S = Math.min(W / SW, (H - BAND) / (SH * 0.6));
+    OX = (W - SW * S) / 2; OY = H - BAND - SH * S;
+    if (OY > 0) OY /= 2;
+  }
+  sc.style.left = OX + 'px'; sc.style.top = OY + 'px';
+  sc.style.width = SW * S + 'px'; sc.style.height = SH * S + 'px';
+}
+addEventListener('resize', layout); layout();
+const toScreen = (x, y) => ({ x: OX + x * S, y: OY + y * S });
+const toScene = (x, y) => ({ x: (x - OX) / S, y: (y - OY) / S });
+
+/* ---------- 像素特效 ---------- */
+const { createFrame, clearFrame, createFx, composite, fx: FX } = window.PFX;
+const frame = createFrame(SW, SH), img = new ImageData(SW, SH);
+let effects = [];
+const HEAVY = new Set(['meteor', 'strike', 'frostNova', 'flamePillar', 'iceSpikes', 'plasma', 'quake', 'groundSlam', 'blizzard', 'thunderclap', 'firework', 'portal', 'heal', 'manaBurst', 'fireRing']);
+function spawnFx(name, o = {}, speed = 1) {
+  // 同時存在的大型特效有上限，避免手機掉幀
+  if (HEAVY.has(name)) {
+    const heavy = effects.filter((e) => e.heavy);
+    if (heavy.length >= 5) { heavy[0].fx.stop(); }
+  } else if (effects.length > 26) effects.shift();
+  const opts = { seed: (Math.random() * 1e6) | 0 };
+  for (const k in o) if (o[k] !== undefined && k !== 'follow') opts[k] = o[k]; // 空值不要蓋掉特效的預設
+  const e = { fx: createFx(FX[name], opts), speed, heavy: HEAVY.has(name), follow: o.follow || null };
+  effects.push(e);
+  return e;
+}
+
+/* ---------- 存檔 ---------- */
+let save = { book: [], bestWave: 0, bestScore: 0, wins: 0, runs: 0, seenHowto: false, music: true };
+let got = {};
+let sdkReady = false;
+MicroGame.ready().then((d) => {
+  if (d.save && typeof d.save === 'object') save = { ...save, ...d.save, book: Array.isArray(d.save.book) ? d.save.book.filter((k) => SPELLS[k]) : [] };
+  d.achievements.forEach((id) => (got[id] = 1));
+  sdkReady = true;
+});
+function persist() { MicroGame.save(save); }
+function unlock(id) { if (!got[id]) { got[id] = 1; MicroGame.unlock(id); } }
+
+/* ---------- 音效與音樂（全部即時合成） ---------- */
+let ac = null, master = null, musicGain = null;
+function audio() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
+      musicGain = ac.createGain(); musicGain.gain.value = save.music ? 0.22 : 0; musicGain.connect(master);
+    }
+    if (ac.state === 'suspended') ac.resume();
+  } catch {}
+  return ac;
+}
+function tone(f, d, type = 'sine', v = 0.15, when = 0, slide = 0, dest) {
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + when, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t0 + d);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(g).connect(dest || master); o.start(t0); o.stop(t0 + d + 0.05);
+}
+let noiseBuf = null;
+function noise(d, v = 0.2, type = 'highpass', f = 800, when = 0, sweep = 0) {
+  const a = audio(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const c = noiseBuf.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; }
+  const t0 = a.currentTime + when, s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+  fl.type = type; fl.frequency.setValueAtTime(f, t0); if (sweep) fl.frequency.exponentialRampToValueAtTime(Math.max(40, f + sweep), t0 + d);
+  g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  s.buffer = noiseBuf; s.connect(fl).connect(g).connect(master); s.start(t0, Math.random() * 0.5); s.stop(t0 + d + 0.05);
+}
+const SFX = {
+  tap: () => tone(880, 0.05, 'square', 0.04),
+  rune: (e) => tone({ F: 523, I: 784, S: 659, E: 392 }[e], 0.09, 'triangle', 0.09),
+  unrune: () => tone(330, 0.06, 'triangle', 0.06),
+  F: () => { noise(0.5, 0.25, 'lowpass', 2400, 0, -2000); tone(160, 0.35, 'sawtooth', 0.05, 0, -80); },
+  I: () => { [1568, 2093, 2637].forEach((f, i) => tone(f, 0.4, 'sine', 0.05, i * 0.04)); noise(0.25, 0.08, 'highpass', 5000); },
+  S: () => { noise(0.18, 0.35, 'highpass', 1500); tone(110, 0.2, 'square', 0.08, 0, -50); },
+  E: () => { tone(90, 0.45, 'sine', 0.35, 0, -50); noise(0.35, 0.18, 'lowpass', 500); },
+  hit: () => noise(0.06, 0.12, 'bandpass', 1800),
+  crit: () => { tone(1200, 0.12, 'square', 0.06); noise(0.2, 0.2, 'highpass', 2500); },
+  die: () => { tone(420, 0.12, 'square', 0.05, 0, -260); },
+  wall: () => { tone(70, 0.2, 'sine', 0.3, 0, -20); noise(0.12, 0.12, 'lowpass', 400); },
+  nomana: () => tone(180, 0.15, 'square', 0.06, 0, -40),
+  discover: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.1, i * 0.07)),
+  wave: () => { tone(196, 0.6, 'sawtooth', 0.06); tone(294, 0.6, 'sawtooth', 0.05, 0.15); },
+  clear: () => [392, 523, 659, 784].forEach((f, i) => tone(f, 0.25, 'triangle', 0.1, i * 0.08)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, 'triangle', 0.1, i * 0.18)),
+  pick: () => { tone(660, 0.1, 'triangle', 0.1); tone(990, 0.15, 'triangle', 0.1, 0.08); },
+};
+// 簡單的循環配樂：五聲音階琶音＋低音
+let musicNext = 0, musicStep = 0;
+const SCALE = [0, 3, 5, 7, 10, 12, 15];
+function musicTick() {
+  if (!ac || !save.music || state === 'title') return;
+  const ahead = ac.currentTime + 0.3;
+  if (musicNext < ac.currentTime) musicNext = ac.currentTime + 0.05;
+  while (musicNext < ahead) {
+    const bar = Math.floor(musicStep / 8) % 4, root = [57, 53, 55, 52][bar];
+    const intense = state === 'run' && run && (run.boss || run.wallHp < run.wallMax * 0.35);
+    if (musicStep % 8 === 0) tone(440 * 2 ** ((root - 69 - 12) / 12), 0.9, 'triangle', 0.5, musicNext - ac.currentTime, 0, musicGain);
+    if (musicStep % 2 === 0 || intense) {
+      const n = root + SCALE[(musicStep * 3 + bar) % SCALE.length];
+      tone(440 * 2 ** ((n - 69) / 12), 0.18, 'square', 0.12, musicNext - ac.currentTime, 0, musicGain);
+    }
+    musicNext += intense ? 0.14 : 0.19; musicStep++;
+  }
+}
+
+/* ---------- 像素圖（自己畫的精靈） ---------- */
+const SPR = {
+  wizard: { pal: { '#': '#1a1030', h: '#5b3fa8', H: '#8a6ae0', s: '#f2c79a', r: '#3a2a7a', R: '#5b3fa8', b: '#c9c2e8', w: '#8a5a2b' },
+    px: ['.....#........', '....#h#.......', '....#hh#......', '...#hHh#......', '...#hhhh#.....', '..#hhhhhh#....', '.##########...', '...#ssss#.....', '...#s#s.#.....', '...#ssss#..w..', '..#rrrrrr#.w..', '.#rRrrrRrr#w..', '.#rrbbrrrrsw..', '.#rRrrrrRr#w..', '..#rrrrrr#.w..', '..#rRrrrr#.w..', '..#rrrrrRr#w..', '.#rrrrrrrr#w..', '.#rRrrrrRrr#..', '.##########...', '..##..##......'] },
+  slime: { pal: { '#': '#123a1c', g: '#3fbf4a', G: '#8af07a', w: '#ffffff', k: '#0a1a0c' },
+    px: ['................', '.....######.....', '...##gGGgggg#...', '..#gGGgggggggg#.', '.#gGggggggggggg#', '.#ggwwggggwwggg#', '.#ggwkggggwkggg#', '#gggggggggggggg#', '#gggggggggggggg#', '#ggggg####ggggg#', '.#gggggggggggg#.', '..############..'] },
+  runner: { pal: { '#': '#2a1a0a', g: '#7aa83a', G: '#a8d060', r: '#8a3a2a', w: '#ffe070', k: '#000', s: '#c0c0c0' },
+    px: ['....####....', '...#gggg#...', '..#gwggwg#..', '..#gkggkg#..', '..#gggggg#.s', '...#g##g#.s.', '..#rrrrrr#s.', '.#rrrrrrr#s.', '.#grrrrrrg#.', '..#rrrrrr#..', '..#rr##rr#..', '..#gg#.#gg#.', '..#gg#.#gg#.', '.##g#...#g##', '.###.....###', '............'] },
+  bat: { pal: { '#': '#1a0a22', p: '#6a3a8a', P: '#9a6ac0', r: '#ff4a6a' },
+    px: ['#..........#....', '##........##....', '#p#..##..#p#....', '#pp##pp##pp#....', '#ppPpppppPpp#...', '.#ppprpprppp#...', '..#pppppppp#....', '...#pp##pp#.....', '....#.#..#......'] },
+  knight: { pal: { '#': '#14161c', m: '#8a93a8', M: '#c4cce0', d: '#4a5168', r: '#c83a3a', y: '#ffe070', s: '#6a4a2a' },
+    px: ['.....####.......', '....#MMMM#......', '...#MmmmmM#.....', '...#m####m#.....', '...#m#yy#m#.....', '...#mmmmmm#.....', '....#dddd#......', '..##mmmmmm##....', '.#ddmmmmmmdd#...', '#ddddmmmmmmdd#..', '#drrd#mmmm#dd#..', '#drrd#mMMm#dd#..', '#drrd#mmmm#d#...', '#drrd#mmmm#.....', '.#dd#dmmmmd#....', '..##.#mmmm#.....', '.....#mm#mm#....', '.....#mm#mm#....', '.....#dd#dd#....', '....##dd#dd##...', '....###..####...', '................'] },
+  imp: { pal: { '#': '#2a0808', r: '#d8402a', R: '#ff7a4a', y: '#ffe070', k: '#000' },
+    px: ['.#........#.', '.##......##.', '..#rrrrrr#..', '.#rRRrrrrr#.', '.#ryyrryyr#.', '.#rkyrrkyr#.', '.#rrr##rrr#.', '..#rrrrrr#..', '.#rrrrrrrr#R', '#rr#rrrr#rRR', '#r#.#rr#.#R.', '...#rrrr#...', '...#r##r#...', '..#rr#.#rr#.', '..###...###.'] },
+  golem: { pal: { '#': '#1a140e', s: '#7a6a58', S: '#a8967e', d: '#4a3e30', g: '#5fe3b0', m: '#3a6a3a' },
+    px: ['........########........', '.......#SSSSssss#.......', '......#SsssssssSs#......', '......#ssggssggsss#.....', '......#ssggssggsss#.....', '......#sssssssssss#.....', '.......#sdddddddss#.....', '...#####ssssssssss#####.', '..#SSsss#ssssssss#SSsss#', '.#Sssssss#SSssss#sssssss#', '.#ssmssss#sssssss#ssmsss#', '.#ssssss#sssggsss#ssssss#', '.#sssss#ssssggssss#sssss#', '.#ssss#ssssssssssss#ssss#', '.#ssss#sdsssssssdss#ssss#', '.#SSS#.#ssssssssss#.#SSS#', '..###..#ssssssssss#..###.', '.......#ssssssssss#......', '.......#sssd##dsss#......', '.......#sss#..#sss#......', '......#ssss#..#ssss#.....', '......#ssss#..#ssss#.....', '......#dddd#..#dddd#.....', '.....##dddd#..#dddd##....', '.....#######..#######....', '........................', '........................', '........................'] },
+  king: { pal: { '#': '#0a0612', c: '#ffcf3f', C: '#fff0a0', p: '#2a1a4a', P: '#4a2a7a', v: '#8a5ad0', e: '#ff3a8a', b: '#1a1030' },
+    px: ['..........c...c...c..............', '..........cc..cC..cc.............', '..........cccccccccc.............', '.........#cCcccccCcc#............', '........#pppppppppppp#...........', '.......#ppbbbbbbbbbbpp#..........', '.......#pbbeebbbbeebbp#..........', '.......#pbbeebbbbeebbp#..........', '.......#pbbbbbbbbbbbbp#..........', '.......#ppbbbb##bbbbpp#..........', '........#pppbbbbbbppp#...........', '.....####vPPPPPPPPPPv####........', '...##PPPPvPPPPPPPPPPvPPPP##......', '..#PPPPPPvPPPPPPPPPPvPPPPPP#.....', '.#PPPPPPPvPPPPeePPPPvPPPPPPP#....', '.#PPPPPPPvPPPeeeePPPvPPPPPPP#....', '#PPPPPPPPvPPPPeePPPPvPPPPPPPP#...', '#PPPP#PPPvPPPPPPPPPPvPPP#PPPP#...', '#PPP#.#PPvPPPPPPPPPPvPP#.#PPP#...', '#PP#..#PPvPPPPPPPPPPvPP#..#PP#...', '.##...#PPvPPPPPPPPPPvPP#...##....', '......#PPvPPPPPPPPPPvPP#.........', '......#PPvPPPPPPPPPPvPP#.........', '......#PPPPPPPPPPPPPPPP#.........', '.....#PPPPPPPPPPPPPPPPPP#........', '.....#PPPPPPPPPPPPPPPPPP#........', '....#PPPPPPPPPPPPPPPPPPPP#.......', '....#PPPPPPPPPPPPPPPPPPPP#.......', '...#PPPPPPPPPPPPPPPPPPPPPP#......', '...#PPPP#PPPPPPPPPPPP#PPPP#......', '...####..############..####......'] },
+};
+// 預先把每張精靈畫成小畫布（含白色受擊版本），之後直接貼上
+const SPRC = {};
+function bakeSprite(name, tint) {
+  const sp = SPR[name], h = sp.px.length, w = Math.max(...sp.px.map((r) => r.length));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  sp.px.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    g.fillStyle = tint ? (ch === '#' ? tint[0] : tint[1]) : sp.pal[ch] || '#f0f';
+    g.fillRect(x, y, 1, 1);
+  }));
+  return c;
+}
+for (const n in SPR) SPRC[n] = { n: bakeSprite(n), white: bakeSprite(n, ['#ffffff', '#ffffff']), ice: bakeSprite(n, ['#2a6a9a', '#bdf0ff']) };
+function glyphCanvas(e, col) {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 8; const g = c.getContext('2d'); g.fillStyle = col;
+  EL[e].glyph.forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && g.fillRect(x, y, 1, 1)));
+  return c;
+}
+const GLYPH = {}; for (const e of ELS) GLYPH[e] = { lit: glyphCanvas(e, '#ffffff'), col: glyphCanvas(e, EL[e].col), dark: glyphCanvas(e, EL[e].dark) };
+
+/* ---------- 背景（只畫一次） ---------- */
+const bgCanvas = document.createElement('canvas'); bgCanvas.width = SW; bgCanvas.height = SH;
+(function paintBackground() {
+  const g = bgCanvas.getContext('2d');
+  // 夜空：分段色帶加抖動
+  const bands = ['#0b0d1a', '#10132a', '#161a3a', '#1e2048', '#2a2452', '#3a2a5a'];
+  for (let y = 0; y < GROUND; y++) {
+    const k = y / GROUND * (bands.length - 1), i = Math.floor(k), f = k - i;
+    for (let x = 0; x < SW; x++) {
+      const dither = ((x & 1) ^ (y & 1)) ? 0.25 : -0.25, j = Math.min(bands.length - 1, i + (f + dither > 0.75 ? 1 : 0));
+      g.fillStyle = bands[j]; g.fillRect(x, y, 1, 1);
+    }
+  }
+  // 星星
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 70; i++) { g.fillStyle = rnd() > 0.85 ? '#ffe9a8' : '#9aa6e0'; g.fillRect((rnd() * SW) | 0, (rnd() * 120) | 0, 1, 1); }
+  // 月亮
+  g.fillStyle = '#f4ecc8'; for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) if (x * x + y * y < 81) g.fillRect(330 + x, 34 + y, 1, 1);
+  g.fillStyle = '#d8cfa8'; [[327, 31], [333, 38], [329, 39], [335, 30]].forEach(([x, y]) => g.fillRect(x, y, 2, 2));
+  // 遠山
+  const ridge = (base, amp, col, s0) => { g.fillStyle = col; for (let x = 0; x < SW; x++) { const h = base - amp * (0.5 + 0.5 * Math.sin(x * 0.021 + s0)) - amp * 0.4 * Math.sin(x * 0.067 + s0 * 2); g.fillRect(x, h | 0, 1, GROUND - (h | 0)); } };
+  ridge(150, 30, '#231c44', 1.3); ridge(172, 18, '#1a1636', 4.1);
+  // 遠方的松樹
+  for (let i = 0; i < 26; i++) { const x = 70 + rnd() * 330 | 0, hgt = 8 + rnd() * 10 | 0; g.fillStyle = '#141029'; for (let k = 0; k < hgt; k++) { const w = Math.max(1, (k / hgt) * 5 | 0); g.fillRect(x - w, GROUND - 6 - hgt + k, w * 2 + 1, 1); } }
+  // 地面
+  for (let y = GROUND; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const top = y - GROUND;
+    let c = top < 2 ? '#4a8a3a' : top < 4 ? '#3a6a2e' : (((x * 7 + y * 13) % 11) < 2 ? '#3a2a20' : '#2a1e18');
+    if (top === 0 && (x * 5) % 7 === 0) c = '#6ab04a';
+    g.fillStyle = c; g.fillRect(x, y, 1, 1);
+  }
+  // 城塔
+  const TX = 4, TW = 52, TT = 120;
+  for (let y = TT; y < GROUND + 4; y++) for (let x = TX; x < TX + TW; x++) {
+    const row = Math.floor((y - TT) / 6), off = row % 2 ? 6 : 0, edgeY = (y - TT) % 6 === 0, edgeX = (x - TX + off) % 12 === 0;
+    let c = edgeY || edgeX ? '#2a2638' : ((x + y) % 9 === 0 ? '#5a5670' : '#4a4660');
+    if (x === TX || x === TX + TW - 1) c = '#1a1626';
+    g.fillStyle = c; g.fillRect(x, y, 1, 1);
+  }
+  // 城垛
+  for (let i = 0; i < 5; i++) { g.fillStyle = '#4a4660'; g.fillRect(TX + i * 11, TT - 7, 7, 7); g.fillStyle = '#1a1626'; g.fillRect(TX + i * 11, TT - 7, 7, 1); g.fillRect(TX + i * 11, TT - 7, 1, 7); g.fillRect(TX + i * 11 + 6, TT - 7, 1, 7); }
+  // 窗戶的光
+  g.fillStyle = '#ffcf6a'; g.fillRect(20, 150, 4, 7); g.fillRect(36, 165, 4, 7);
+  g.fillStyle = '#1a1626'; g.fillRect(20, 150, 4, 1); g.fillRect(36, 165, 4, 1);
+})();
+
+/* ---------- 遊戲狀態 ---------- */
+let state = 'title';    // title | howto | book | run | reward | over | victory | pause
+let run = null;
+let enemies = [], bolts = [], zones = [], arcs = [], floaters = [], delayed = [];
+let banner = null, toast = null;
+let time = 0, shake = 0, hitstop = 0;
+let target = null;      // 玩家指定的目標
+let buttons = [];
+let wizardCast = 0, wizardEl = 'I';
+
+function newRun() {
+  run = {
+    wave: 0, maxWave: 10, endless: false,
+    wallHp: 20, wallMax: 20,
+    mana: 3, manaMax: 5, regen: 1 / 1.6, manaT: 0,
+    bag: [], draw: [], discard: [], hand: [], handSize: 5, picked: [],
+    relics: {}, dmgMul: 1,
+    kills: 0, score: 0, spawnQueue: [], spawnT: 0, waveTime: 0, wallHitThisWave: false,
+    boss: null, tipsShown: {}, castCount: 0, discovered: [],
+  };
+  for (const e of ELS) for (let i = 0; i < 3; i++) run.bag.push(e);
+  run.draw = shuffle(run.bag.slice());
+  enemies = []; bolts = []; zones = []; arcs = []; floaters = []; delayed = []; effects = [];
+  target = null;
+  refillHand();
+  save.runs++; persist();
+  startWave();
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function drawRune() {
+  if (!run.draw.length) { run.draw = shuffle(run.discard); run.discard = []; }
+  if (!run.draw.length) return null;
+  return run.draw.pop();
+}
+function refillHand() {
+  while (run.hand.length < run.handSize) { const r = drawRune(); if (!r) break; run.hand.push({ e: r, t: time }); }
+}
+
+/* ---------- 波次 ---------- */
+function startWave() {
+  run.wave++;
+  run.waveTime = 0; run.wallHitThisWave = false;
+  const w = run.wave, q = [];
+  const isBoss = w % 5 === 0;
+  let budget = (4 + w * 4.6) * (w <= 3 ? 0.75 : 1) + (run.endless ? (w - 10) * 3 : 0); // 前三波放慢，讓新手有時間摸索組合
+  if (isBoss) {
+    q.push({ type: 'king', at: 2.5, hpMul: w >= 10 ? 1.6 + (w - 10) * 0.2 : 1 });
+    budget = Math.floor(budget * 0.5);
+  }
+  const pool = Object.keys(UNLOCK).filter((k) => UNLOCK[k] <= w);
+  let t = isBoss ? 6 : 1.2;
+  while (budget > 0) {
+    const options = pool.filter((k) => ENEMY[k].cost <= budget);
+    if (!options.length) break;
+    // 後期少一點史萊姆，多一點有個性的敵人
+    const k = options[(Math.random() * options.length) | 0];
+    const cluster = k === 'runner' || k === 'bat' ? 2 : 1;
+    for (let i = 0; i < cluster && budget >= ENEMY[k].cost; i++) { q.push({ type: k, at: t + i * 0.45 }); budget -= ENEMY[k].cost; }
+    t += Math.max(0.7, 2.4 - w * 0.12) * (0.6 + Math.random() * 0.8);
+  }
+  run.spawnQueue = q.sort((a, b) => a.at - b.at);
+  run.boss = null;
+  spawnFx('portal', { x: 372, y: GROUND }, 1.4);
+  SFX.wave();
+  showBanner(run.endless ? tr('endless', { n: w }) : tr('waveOf', { n: w, m: run.maxWave }), isBoss ? tr('boss') : '', isBoss ? '#ff5d8f' : '#ffcf3f');
+  // 新敵人第一次出現時給提示
+  for (const k of pool) if (UNLOCK[k] === w && TIP_FOR[k]) setTimeout(() => showToast(tr(TIP_FOR[k]), 4), 2500);
+  state = 'run';
+}
+function spawnEnemy(sp) {
+  const d = ENEMY[sp.type], hpScale = (1 + (d.boss ? 0.08 : 0.15) * (run.wave - 1)) * (sp.hpMul || 1);
+  const e = {
+    type: sp.type, d, x: 410 + Math.random() * 10, y: d.fly ? 120 + Math.random() * 30 : GROUND,
+    hp: d.hp * hpScale, max: d.hp * hpScale, baseY: 0, phase: Math.random() * 6,
+    burn: 0, chill: 0, freeze: 0, shock: 0, stun: 0, armorBreak: 0, flash: 0, kb: 0, atk: 0, summonT: 4, dead: false,
+  };
+  e.baseY = e.y;
+  if (d.boss) run.boss = e;
+  enemies.push(e);
+}
+
+/* ---------- 施法 ---------- */
+function castCost() {
+  const n = run.picked.length;
+  if (n === 1 && run.relics.thrift) return 0;
+  return n;
+}
+function frontmost(airOk = true) {
+  let best = null;
+  for (const e of enemies) if (!e.dead && (airOk || !e.d.fly) && e.x < 405 && (!best || e.x < best.x)) best = e;
+  return best;
+}
+function pickTarget(airOk) {
+  if (target && !target.dead && (airOk || !target.d.fly)) return target;
+  return frontmost(airOk);
+}
+function castSpell() {
+  if (!run.picked.length) return;
+  const runes = run.picked.map((i) => run.hand[i].e);
+  const cost = castCost();
+  if (run.mana < cost) { SFX.nomana(); showToast(tr('noMana'), 1.2); return; }
+  const sp = resolveSpell(runes);
+  run.mana -= cost;
+  // 符文進棄牌堆，補牌
+  const idx = run.picked.slice().sort((a, b) => b - a);
+  for (const i of idx) { run.discard.push(run.hand[i].e); run.hand.splice(i, 1); }
+  run.picked = [];
+  refillHand();
+  run.castCount++;
+  wizardCast = 0.35; wizardEl = SPELLS[sp.id].els[0];
+  // 發現新法術
+  if (!save.book.includes(sp.id)) {
+    save.book.push(sp.id); persist();
+    run.discovered.push(sp.id);
+    SFX.discover();
+    showBanner(tr('newSpell'), `${spellName(sp.id)}  ${recipeText(sp.id)}`, '#7fe0ff');
+    if (save.book.length >= 10) unlock('book10');
+    if (save.book.length >= BOOK.length) unlock('archmage');
+  }
+  if (run.castCount === 1 && run.wave === 1 && runes.length === 1) setTimeout(() => showToast(tr('tip2'), 4), 1200);
+  if (run.castCount === 3 && run.wave === 1) setTimeout(() => showToast(tr('tipTarget'), 3.5), 800);
+  const pw = sp.power * run.dmgMul;
+  doSpell(sp.id, pw, sp.extra, 1);
+  if (runes.length === 3 && run.relics.echo) delayed.push({ t: 0.6, fn: () => doSpell(sp.id, pw * 0.5, sp.extra, 0.5) });
+}
+function recipeText(id) {
+  if (id === 'PRISM') return '';
+  return [...id].map((e) => elName(e)).join(' + ');
+}
+
+// 傷害與反應
+function hurt(e, base, els, opts = {}) {
+  if (e.dead) return 0;
+  let dmg = base, label = null;
+  if (e.d.fireImmune && els.includes('F') && els.length === 1) { float(e, tr('immune'), '#ffb08a', 0.9); return 0; }
+  if (e.d.fireImmune && els.includes('F')) dmg *= 0.5;
+  // 元素反應
+  if (e.freeze > 0 && els.includes('E')) { dmg *= 2; label = 'rxShatter'; e.freeze = 0; unlock('shatter'); spawnFx('iceShatter', { x: e.x, y: e.y }, 1.6); }
+  else if (e.freeze > 0 && els.includes('S')) { dmg *= 1.75; label = 'rxConduct'; }
+  else if (e.burn > 0 && els.includes('I')) { dmg *= 1.5; label = 'rxMelt'; e.burn = 0; }
+  if (e.shock > 0 && els.includes('F') && !opts.noChain) {
+    label = label || 'rxOverload'; e.shock = 0;
+    const big = run.relics.volatile ? 2 : 1;
+    spawnFx('plasma', { x: e.x, y: e.y - e.d.h / 2, palette: ['#3a0a0a', '#a02020', '#ff6a3d', '#ffd04a', '#fff6c0'] }, 1.4);
+    for (const o of enemies) if (o !== e && !o.dead && Math.abs(o.x - e.x) < 30 * big && Math.abs(o.y - e.y) < 40) hurt(o, 14 * big * run.dmgMul, 'F', { noChain: true });
+  }
+  if (e.shock > 0) dmg *= 1.25;
+  if ((e.chill > 0 || e.freeze > 0) && run.relics.frostbite) dmg *= 1.25;
+  // 盔甲：雷、蒸汽破甲、冰凍或觸電時無效
+  if (e.d.armor && !(els.includes('S') || e.armorBreak > 0 || e.freeze > 0)) dmg *= 1 - e.d.armor;
+  dmg = Math.max(1, Math.round(dmg));
+  e.hp -= dmg; e.flash = 0.09;
+  float(e, String(dmg), label ? '#ffffff' : els.includes('F') ? '#ffb08a' : els.includes('I') ? '#bdf0ff' : els.includes('S') ? '#fff08a' : '#e8d0a8', label ? 1.25 : 0.9);
+  if (label) { float(e, tr(label), '#ff5d8f', 1.4, -14); SFX.crit(); spawnFx('critHit', { x: e.x, y: e.y - e.d.h / 2 }, 1.5); hitstop = Math.max(hitstop, 0.05); }
+  if (e.hp <= 0) kill(e, opts.spell);
+  return dmg;
+}
+function kill(e, spell) {
+  e.dead = true; run.kills++;
+  const pts = e.d.boss ? 2000 : Math.round(e.d.cost * 10 + 5);
+  run.score += pts;
+  spawnFx('poof', { x: e.x, y: e.y + (e.d.fly ? 0 : 0) }, 1.6);
+  SFX.die();
+  if (e.d.boss) { spawnFx('firework', { x: e.x, y: GROUND }, 1.2); shake = 0.6; run.boss = null; unlock('king'); }
+  if (spell) { spell.kills = (spell.kills || 0) + 1; if (spell.kills >= 8) unlock('overkill'); }
+}
+function inRange(e, x, y, r) { return Math.abs(e.x - x) < r && Math.abs((e.y - e.d.h / 2) - y) < r * 0.9 + e.d.h / 2; }
+function statusOf(e, el, k = 1) {
+  if (el === 'F' && !e.d.fireImmune) e.burn = Math.max(e.burn, 3 * k);
+  if (el === 'I') e.chill = Math.max(e.chill, 3 * k);
+  if (el === 'S') e.shock = Math.max(e.shock, 4 * k);
+  if (el === 'E') e.stun = Math.max(e.stun, e.d.heavy ? 0.4 * k : 0.8 * k);
+}
+function freeze(e, s) { if (e.d.boss) s *= 0.4; e.freeze = Math.max(e.freeze, s + (run.relics.permafrost ? 1.5 : 0)); e.chill = Math.max(e.chill, e.freeze + 2); }
+function knock(e, px) { if (e.d.heavy) return; e.kb = Math.max(e.kb, px); }
+
+function doSpell(id, pw, extra, vol) {
+  const sp = SPELLS[id], els = sp.els, tgt = pickTarget(sp.air);
+  const tx = tgt ? tgt.x : 260, ty = tgt ? tgt.y : GROUND, tyc = tgt ? tgt.y - tgt.d.h / 2 : GROUND - 10;
+  const meta = { kills: 0 };
+  const hitArea = (x, y, r, dmg, air = sp.air, onHit) => {
+    for (const e of enemies) if (!e.dead && (air || !e.d.fly) && inRange(e, x, y, r)) { onHit && onHit(e); hurt(e, dmg * pw, els, { spell: meta }); if (extra) statusOf(e, extra, 0.8); }
+  };
+  const el = els[0];
+  if (vol >= 1) SFX[el === 'P' ? 'S' : el] ? SFX[el]() : SFX.S();
+  switch (sp.kind) {
+    case 'bolt': {
+      if (!tgt) return;
+      const isFire = els === 'F';
+      bolts.push({ x: HAND_X + 4, y: HAND_Y, tgt, speed: 300, els, dmg: (isFire ? 14 : 10) * pw, fxName: isFire ? 'fireball' : 'iceLance', extra, meta,
+        onHit: (e) => { statusOf(e, els, 1); spawnFx(isFire ? 'hitSpark' : 'snowBurst', { x: e.x, y: e.y - e.d.h / 2 }, 2); } });
+      break;
+    }
+    case 'zap': {
+      if (!tgt) return;
+      const chain = [tgt]; let cur = tgt;
+      const jumps = 1 + (run.relics.conductor ? 2 : 0);
+      for (let j = 0; j < jumps; j++) { const nx = nearest(cur, chain, 80); if (!nx) break; chain.push(nx); cur = nx; }
+      let px = HAND_X + 4, py = HAND_Y;
+      chain.forEach((e, i) => { arcs.push(makeArc(px, py, e.x, e.y - e.d.h / 2, '#fff08a', 0.18)); px = e.x; py = e.y - e.d.h / 2; spawnFx('zapHit', { x: e.x, y: e.y - e.d.h / 2 }, 1.6); hurt(e, (i ? 6 : 12) * pw, els, { spell: meta }); statusOf(e, 'S'); if (extra) statusOf(e, extra, 0.8); });
+      break;
+    }
+    case 'spike': {
+      if (!tgt) { showToast(tr('miss'), 1); return; }
+      spawnFx('earthSpike', { x: tx, y: GROUND, size: 0.7 }, 1.8);
+      hitArea(tx, GROUND - 8, 18, 16, false, (e) => knock(e, 26));
+      break;
+    }
+    case 'pillar':
+      spawnFx('flamePillar', { x: tx, y: GROUND }, 1.9);
+      hitArea(tx, tyc, 38, 30, true, (e) => statusOf(e, 'F'));
+      break;
+    case 'nova':
+      spawnFx('frostNova', { x: tx, y: GROUND }, 1.5);
+      hitArea(tx, GROUND - 30, 75, 10, true, (e) => freeze(e, 2.5));
+      break;
+    case 'strike':
+      if (!tgt) return;
+      spawnFx('strike', { x: tx, y: tgt.d.fly ? tgt.y + 10 : GROUND }, 2.2);
+      delayed.push({ t: 0.32, fn: () => { if (!tgt.dead) { hurt(tgt, 55 * pw, els, { spell: meta }); statusOf(tgt, 'S'); if (extra) statusOf(tgt, extra); } shake = 0.25; } });
+      break;
+    case 'quake':
+      spawnFx('quake', { x: 230, y: GROUND }, 1.6); shake = 0.4;
+      for (const e of enemies) if (!e.dead && !e.d.fly) { hurt(e, 14 * pw, els, { spell: meta }); e.stun = Math.max(e.stun, e.d.heavy ? 0.6 : 1.2); if (extra) statusOf(e, extra, 0.8); }
+      break;
+    case 'steam':
+      spawnFx('plasma', { x: tx, y: tyc, palette: ['#1a2a3a', '#4a6a8a', '#9ac0d8', '#d8eef8', '#ffffff'] }, 1.2);
+      hitArea(tx, tyc, 55, 22, true, (e) => { e.armorBreak = 6; });
+      break;
+    case 'plasma':
+      spawnFx('plasma', { x: tx, y: tyc }, 1.3);
+      hitArea(tx, tyc, 50, 32, true, (e) => knock(e, 34));
+      break;
+    case 'magma':
+      spawnFx('fireRing', { x: tx, y: GROUND }, 1.6);
+      zones.push({ x: tx, r: 45, t: 4.5, tick: 0, dps: 9 * pw, els, extra });
+      break;
+    case 'chain': {
+      if (!tgt) return;
+      const chain = [tgt]; let cur = tgt;
+      const jumps = 4 + (run.relics.conductor ? 2 : 0);
+      for (let j = 0; j < jumps; j++) { const nx = nearest(cur, chain, 110); if (!nx) break; chain.push(nx); cur = nx; }
+      let px = HAND_X + 4, py = HAND_Y;
+      chain.forEach((e, i) => {
+        delayed.push({ t: i * 0.07, fn: () => { if (e.dead) return; arcs.push(makeArc(px, py, e.x, e.y - e.d.h / 2, '#bdf0ff', 0.25)); px = e.x; py = e.y - e.d.h / 2; spawnFx('zapHit', { x: e.x, y: e.y - e.d.h / 2, palette: ['#0a1a3a', '#2a5a9a', '#7fe0ff', '#dff8ff', '#ffffff'] }, 1.6); hurt(e, 20 * pw, els, { spell: meta }); e.chill = Math.max(e.chill, 2); if (extra) statusOf(e, extra, 0.8); } });
+      });
+      break;
+    }
+    case 'icespikes':
+      spawnFx('iceSpikes', { x: WALL_X, y: GROUND }, 1.4);
+      for (const e of enemies) if (!e.dead && !e.d.fly && e.x < WALL_X + 270) delayed.push({ t: (e.x - WALL_X) / 400, fn: () => { if (!e.dead) { hurt(e, 20 * pw, els, { spell: meta }); e.chill = Math.max(e.chill, 3); if (extra) statusOf(e, extra, 0.8); } } });
+      break;
+    case 'clap':
+      spawnFx('thunderclap', { x: tx, y: GROUND }, 1.4); shake = 0.25;
+      hitArea(tx, GROUND - 30, 70, 15, true, (e) => { e.stun = Math.max(e.stun, e.d.heavy ? 0.8 : 2); statusOf(e, 'S'); });
+      break;
+    case 'meteor':
+      spawnFx('meteor', { x: tx, y: GROUND }, 1.6);
+      delayed.push({ t: 1.4, fn: () => { shake = 0.55; for (const e of enemies) if (!e.dead && inRange(e, tx, GROUND - 25, 75)) { hurt(e, 80 * pw, els, { spell: meta }); statusOf(e, 'F'); knock(e, 40); if (extra) statusOf(e, extra); } } });
+      break;
+    case 'blizzard':
+      spawnFx('blizzard', { x: 250, y: GROUND, light: 0.6 }, 1).ttl = 2.5;
+      spawnFx('frostNova', { x: 180, y: GROUND }, 1.5); spawnFx('frostNova', { x: 320, y: GROUND }, 1.5);
+      for (const e of enemies) if (!e.dead) { hurt(e, 10 * pw, els, { spell: meta }); freeze(e, 3.5); if (extra) statusOf(e, extra, 0.8); }
+      break;
+    case 'tempest':
+      for (let i = 0; i < 6; i++) delayed.push({ t: i * 0.22, fn: () => {
+        const alive = enemies.filter((e) => !e.dead && e.x < 400);
+        const e = alive.length ? alive[(Math.random() * alive.length) | 0] : null;
+        const x = e ? e.x : 120 + Math.random() * 260;
+        spawnFx('strike', { x, y: e && e.d.fly ? e.y + 10 : GROUND }, 3);
+        delayed.push({ t: 0.15, fn: () => { if (e && !e.dead) { hurt(e, 30 * pw, els, { spell: meta }); statusOf(e, 'S'); } shake = Math.max(shake, 0.18); } });
+      } });
+      break;
+    case 'tectonic':
+      spawnFx('groundSlam', { x: 200, y: GROUND }, 1.5); spawnFx('quake', { x: 300, y: GROUND }, 1.6); shake = 0.7;
+      for (const e of enemies) if (!e.dead && !e.d.fly) { hurt(e, 45 * pw, els, { spell: meta }); knock(e, 50); e.stun = Math.max(e.stun, e.d.heavy ? 0.7 : 1.5); if (extra) statusOf(e, extra); }
+      break;
+    case 'prism':
+      spawnFx('manaBurst', { x: tx, y: tyc }, 1.3);
+      hitArea(tx, tyc, 60, 35, true);
+      run.mana = Math.min(run.manaMax, run.mana + 1);
+      break;
+  }
+}
+function nearest(from, exclude, maxD) {
+  let best = null, bd = maxD;
+  for (const e of enemies) if (!e.dead && !exclude.includes(e)) { const d = Math.hypot(e.x - from.x, e.y - from.y); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function makeArc(x1, y1, x2, y2, col, life) {
+  const pts = [[x1, y1]], n = Math.max(3, Math.hypot(x2 - x1, y2 - y1) / 12 | 0);
+  for (let i = 1; i < n; i++) pts.push([x1 + (x2 - x1) * i / n + (Math.random() - 0.5) * 10, y1 + (y2 - y1) * i / n + (Math.random() - 0.5) * 10]);
+  pts.push([x2, y2]);
+  return { pts, col, t: life, life };
+}
+
+/* ---------- 每幀更新 ---------- */
+function update(dt) {
+  time += dt;
+  for (const e of effects) { e.fx.update(dt * e.speed); if (e.ttl !== undefined) { e.ttl -= dt; if (e.ttl <= 0) { e.fx.stop(); e.ttl = undefined; } } }
+  effects = effects.filter((e) => !e.fx.done());
+  for (const f of floaters) { f.t -= dt; f.y -= 22 * dt; }
+  floaters = floaters.filter((f) => f.t > 0);
+  for (const a of arcs) a.t -= dt;
+  arcs = arcs.filter((a) => a.t > 0);
+  shake = Math.max(0, shake - dt);
+  wizardCast = Math.max(0, wizardCast - dt);
+  if (state !== 'run') return;
+
+  run.waveTime += dt;
+  // 魔力
+  run.manaT += dt * run.regen * (run.relics.quickening ? 1.35 : 1);
+  while (run.manaT >= 1) { run.manaT -= 1; if (run.mana < run.manaMax) run.mana++; }
+  if (run.mana >= run.manaMax) run.manaT = 0;
+  // 生怪
+  while (run.spawnQueue.length && run.spawnQueue[0].at <= run.waveTime) spawnEnemy(run.spawnQueue.shift());
+  // 延遲事件
+  for (const d of delayed) d.t -= dt;
+  const due = delayed.filter((d) => d.t <= 0); delayed = delayed.filter((d) => d.t > 0);
+  due.forEach((d) => d.fn());
+  // 投射物
+  for (const b of bolts) {
+    const tg = b.tgt;
+    if (tg.dead) { b.done = true; continue; }
+    const ty = tg.y - tg.d.h / 2, dx = tg.x - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
+    const step = b.speed * dt;
+    if (d <= step + 4) { b.done = true; hurt(tg, b.dmg, b.els, { spell: b.meta }); b.onHit(tg); if (b.extra) statusOf(tg, b.extra, 0.8); continue; }
+    b.x += dx / d * step; b.y += dy / d * step; b.ang = Math.atan2(dy, dx);
+    if (!b.fx) b.fx = spawnFx(b.fxName, { x: b.x, y: b.y, light: 0.8 }, 1);
+    b.fx.fx.options.x = b.x; b.fx.fx.options.y = b.y; b.fx.fx.options.angle = b.ang;
+  }
+  for (const b of bolts) if (b.done && b.fx) b.fx.fx.stop();
+  bolts = bolts.filter((b) => !b.done);
+  // 熔岩池
+  for (const z of zones) {
+    z.t -= dt; z.tick -= dt;
+    if (z.tick <= 0) { z.tick = 0.5; for (const e of enemies) if (!e.dead && !e.d.fly && Math.abs(e.x - z.x) < z.r) { hurt(e, z.dps * 0.5, z.els); statusOf(e, 'F', 0.6); if (z.extra) statusOf(e, z.extra, 0.5); } }
+  }
+  zones = zones.filter((z) => z.t > 0);
+  // 敵人
+  for (const e of enemies) {
+    if (e.dead) continue;
+    e.flash = Math.max(0, e.flash - dt);
+    for (const k of ['chill', 'freeze', 'shock', 'stun', 'armorBreak']) e[k] = Math.max(0, e[k] - dt);
+    if (e.burn > 0) { e.burn -= dt; e.burnT = (e.burnT || 0) + dt; if (e.burnT >= 0.5) { e.burnT = 0; hurt(e, (run.relics.kindling ? 4 : 2) * run.dmgMul, 'F', { noChain: true }); } }
+    if (e.dead) continue;
+    if (e.kb > 0) { const m = Math.min(e.kb, 160 * dt); e.x += m; e.kb -= m; }
+    const frozen = e.freeze > 0, stunned = e.stun > 0;
+    const spd = e.d.spd * (e.chill > 0 ? 0.5 : 1) * (frozen || stunned ? 0 : 1);
+    const stopX = WALL_X + e.d.w / 2 + (e.d.fly ? -6 : 0);
+    if (e.x > stopX) { e.x = Math.max(stopX, e.x - spd * dt); e.phase += dt * (spd / 6 + 1); }
+    else if (!frozen && !stunned) {
+      e.atk -= dt;
+      if (e.atk <= 0) {
+        e.atk = 1.1; run.wallHp -= e.d.dmg; run.wallHitThisWave = true; shake = Math.max(shake, 0.15);
+        spawnFx('bluntHit', { x: WALL_X - 2, y: e.y - e.d.h / 2 }, 1.8); SFX.wall();
+      }
+    }
+    if (e.d.fly) e.y = e.baseY + Math.sin(time * 3 + e.phase) * 6;
+    // 國王會召喚史萊姆
+    if (e.d.boss && !frozen && !stunned) { e.summonT -= dt; if (e.summonT <= 0) { e.summonT = 6.5; for (let i = 0; i < 2; i++) { spawnEnemy({ type: 'slime' }); enemies[enemies.length - 1].x = e.x + 20 + i * 14; } spawnFx('portal', { x: e.x + 24, y: GROUND, size: 0.6 }, 2.2); } }
+  }
+  enemies = enemies.filter((e) => !e.dead);
+  if (target && target.dead) target = null;
+
+  if (run.wallHp <= 0) return gameOver();
+  if (!run.spawnQueue.length && !enemies.length && !delayed.length) waveCleared();
+}
+
+function waveCleared() {
+  run.score += 500 * run.wave;
+  if (!run.wallHitThisWave) unlock('flawless');
+  SFX.clear();
+  MicroGame.score(run.score);
+  save.bestWave = Math.max(save.bestWave, run.wave); save.bestScore = Math.max(save.bestScore, run.score); persist();
+  if (run.wave === 5) unlock('king');
+  if (run.wave === run.maxWave && !run.endless) {
+    save.wins++; persist(); unlock('victory');
+    spawnFx('firework', { x: 150, y: GROUND }, 1); spawnFx('firework', { x: 280, y: GROUND }, 1);
+    state = 'victory'; return;
+  }
+  offerRewards();
+}
+function gameOver() {
+  state = 'over';
+  SFX.lose();
+  MicroGame.score(run.score);
+  save.bestWave = Math.max(save.bestWave, run.wave - 1); save.bestScore = Math.max(save.bestScore, run.score); persist();
+}
+
+/* ---------- 獎勵 ---------- */
+let rewards = [];
+function offerRewards() {
+  const pool = [];
+  const relicIds = Object.keys(RELICS).filter((r) => !run.relics[r]);
+  shuffle(relicIds);
+  const counts = {}; run.bag.forEach((e) => (counts[e] = (counts[e] || 0) + 1));
+  const add = shuffle(ELS.slice())[0], purgeable = ELS.filter((e) => counts[e] > 1);
+  pool.push({ kind: 'relic', id: relicIds[0] });
+  if (relicIds[1] && Math.random() < 0.6) pool.push({ kind: 'relic', id: relicIds[1] });
+  pool.push({ kind: 'add', e: add });
+  if (purgeable.length && Math.random() < 0.7) pool.push({ kind: 'purge', e: shuffle(purgeable)[0] });
+  if (run.wallHp < run.wallMax - 4) pool.push({ kind: 'repair' });
+  rewards = shuffle(pool.filter((r) => r.kind !== 'relic' || r.id)).slice(0, 3);
+  state = 'reward';
+}
+function takeReward(r) {
+  SFX.pick();
+  if (r.kind === 'add') { run.bag.push(r.e, r.e); run.discard.push(r.e, r.e); }
+  if (r.kind === 'purge') {
+    for (let k = 0; k < 2; k++) {
+      const i = run.bag.indexOf(r.e); if (i < 0) break; run.bag.splice(i, 1);
+      // 從牌庫、棄牌堆或手牌中拿掉一顆
+      for (const pile of [run.draw, run.discard]) { const j = pile.indexOf(r.e); if (j >= 0) { pile.splice(j, 1); break; } }
+    }
+  }
+  if (r.kind === 'repair') { run.wallHp = Math.min(run.wallMax, run.wallHp + 8); spawnFx('heal', { x: 30, y: GROUND }, 1.5); }
+  if (r.kind === 'relic') {
+    run.relics[r.id] = true;
+    if (r.id === 'bedrock') { run.wallMax += 8; run.wallHp = run.wallMax; spawnFx('heal', { x: 30, y: GROUND }, 1.5); }
+    if (r.id === 'wellspring') run.manaMax += 2;
+    if (r.id === 'glass') { run.dmgMul *= 1.35; run.wallMax = Math.max(6, run.wallMax - 6); run.wallHp = Math.min(run.wallHp, run.wallMax); }
+    if (r.id === 'pockets') { run.handSize++; refillHand(); }
+  }
+  // 手牌重新抽：剛加入的符文有機會出現
+  run.discard.push(...run.hand.map((h) => h.e)); run.hand = []; run.picked = [];
+  run.draw = shuffle(run.draw.concat(run.discard)); run.discard = [];
+  refillHand();
+  run.mana = Math.max(run.mana, Math.ceil(run.manaMax / 2));
+  startWave();
+}
+
+/* ---------- 浮動文字、橫幅、提示 ---------- */
+function float(e, text, col, size = 1, dy = 0) { floaters.push({ x: e.x + (Math.random() - 0.5) * 8, y: e.y - e.d.h - 4 + dy, text, col, size, t: 0.9 }); }
+function showBanner(title, sub, col) { banner = { title, sub, col, t: 2.4 }; }
+function showToast(text, sec = 2) { toast = { text, until: time + sec }; }
+
+/* ---------- 繪製場景（像素層） ---------- */
+function drawScene() {
+  sx.setTransform(1, 0, 0, 1, 0, 0);
+  const sh = shake > 0 ? Math.round((Math.random() - 0.5) * 6 * shake * 2) : 0;
+  sx.drawImage(bgCanvas, sh, 0);
+  if (sh) sx.translate(sh, 0);
+  // 熔岩池
+  for (const z of zones) {
+    for (let x = -z.r; x <= z.r; x++) {
+      const k = 1 - Math.abs(x) / z.r, hgt = Math.max(1, Math.round(k * 3 + Math.sin(time * 6 + x) * 0.8));
+      sx.fillStyle = (x + Math.floor(time * 10)) % 5 === 0 ? '#ffd04a' : k > 0.5 ? '#ff6a3d' : '#a02020';
+      sx.fillRect(Math.round(z.x + x), GROUND - hgt + 1, 1, hgt);
+    }
+  }
+  // 法師
+  const wz = SPRC.wizard.n, cast = wizardCast > 0;
+  sx.drawImage(wz, 30, 120 - wz.height + (cast ? -1 : Math.round(Math.sin(time * 2) * 0.5)));
+  // 法杖寶石
+  const gx = 41, gy = 120 - wz.height + 8 + (cast ? -3 : 0);
+  sx.fillStyle = EL[wizardEl].col; sx.fillRect(gx, gy, 2, 2);
+  if (cast) { sx.fillStyle = '#fff'; sx.fillRect(gx, gy, 1, 1); }
+  // 敵人
+  const sorted = enemies.slice().sort((a, b) => a.y - b.y);
+  for (const e of sorted) {
+    const spr = SPRC[e.type], base = e.freeze > 0 ? spr.ice : e.flash > 0 ? spr.white : spr.n;
+    const bob = e.d.fly ? 0 : (e.freeze > 0 || e.stun > 0 ? 0 : Math.round(Math.abs(Math.sin(e.phase)) * (e.type === 'slime' ? 1 : 1.5)));
+    let dw = base.width, dh = base.height;
+    if (e.type === 'slime' && e.freeze <= 0) { const sq = Math.sin(e.phase * 2) * 1.2; dw += Math.round(sq); dh -= Math.round(sq); }
+    const x = Math.round(e.x - dw / 2), y = Math.round(e.y - dh - bob);
+    if (e.chill > 0 && e.freeze <= 0) { sx.globalAlpha = 1; sx.drawImage(base, x, y, dw, dh); sx.globalAlpha = 0.35; sx.drawImage(spr.ice, x, y, dw, dh); sx.globalAlpha = 1; }
+    else sx.drawImage(base, x, y, dw, dh);
+    if (e.freeze > 0) { sx.strokeStyle = '#dff8ff'; sx.lineWidth = 1; sx.strokeRect(x - 1.5, y - 1.5, dw + 3, dh + 3); }
+    if (e.burn > 0) for (let i = 0; i < 3; i++) { const fx = x + 2 + ((i * 5 + Math.floor(time * 12)) % Math.max(3, dw - 3)), fy = y + 2 + ((i * 7 + Math.floor(time * 9)) % Math.max(3, dh - 3)); sx.fillStyle = i % 2 ? '#ffd04a' : '#ff6a3d'; sx.fillRect(fx, fy - 1, 1, 2); }
+    if (e.shock > 0 && Math.floor(time * 15 + e.phase) % 3 === 0) { sx.fillStyle = '#fff08a'; sx.fillRect(x + ((time * 97) % dw | 0), y + ((time * 53) % dh | 0), 1, 1); sx.fillRect(x + ((time * 31) % dw | 0), y + ((time * 71) % dh | 0), 1, 1); }
+    if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; sx.fillStyle = '#ffe070'; sx.fillRect(Math.round(e.x + Math.cos(a) * 6), Math.round(y - 3 + Math.sin(a) * 1.5), 1, 1); }
+    if (e.armorBreak > 0 && e.d.armor) { sx.fillStyle = '#9ac0d8'; sx.fillRect(x + 1, y - 2, 2, 1); sx.fillRect(x + 4, y - 3, 1, 1); }
+    // 血條
+    if (e.hp < e.max) {
+      const bw = Math.max(10, Math.min(30, e.d.w)), bx = Math.round(e.x - bw / 2), by = y - 4;
+      sx.fillStyle = '#000'; sx.fillRect(bx - 1, by - 1, bw + 2, 3);
+      sx.fillStyle = '#3a1020'; sx.fillRect(bx, by, bw, 1);
+      sx.fillStyle = e.d.boss ? '#ff5d8f' : '#5fe3b0'; sx.fillRect(bx, by, Math.max(1, Math.round(bw * e.hp / e.max)), 1);
+    }
+    if (e === target) { sx.strokeStyle = '#ffcf3f'; sx.lineWidth = 1; const tx = Math.round(e.x), ty = Math.round(e.y - e.d.h / 2); for (const [ax, ay] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { sx.fillStyle = '#ffcf3f'; const cx0 = tx + ax * (dw / 2 + 3), cy0 = ty + ay * (dh / 2 + 3); sx.fillRect(cx0 - (ax > 0 ? 2 : 0), cy0, 3, 1); sx.fillRect(cx0, cy0 - (ay > 0 ? 2 : 0), 1, 3); } }
+  }
+  // 閃電弧
+  for (const a of arcs) {
+    sx.strokeStyle = a.col; sx.lineWidth = 1; sx.globalAlpha = Math.min(1, a.t / a.life * 1.5);
+    sx.beginPath(); a.pts.forEach(([x, y], i) => (i ? sx.lineTo(Math.round(x) + 0.5, Math.round(y) + 0.5) : sx.moveTo(Math.round(x) + 0.5, Math.round(y) + 0.5))); sx.stroke();
+    sx.globalAlpha = 1;
+  }
+  sx.setTransform(1, 0, 0, 1, 0, 0);
+  // 特效：合成到場景上
+  const bgData = sx.getImageData(0, 0, SW, SH);
+  clearFrame(frame);
+  for (const e of effects) e.fx.draw(frame);
+  composite(frame, img.data, new Uint32Array(bgData.data.buffer));
+  sx.putImageData(img, 0, 0);
+}
+
+/* ---------- 介面（高解析度層） ---------- */
+const FONT = (px, w = 800) => `${w} ${px}px ui-rounded, "Nunito", system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif`;
+function rr(x, y, w, h, r) { ux.beginPath(); ux.roundRect ? ux.roundRect(x, y, w, h, r) : ux.rect(x, y, w, h); }
+function pixelBox(x, y, w, h, fill, edge, lw = 2) {
+  // 硬邊、切角的像素風方框
+  const c = Math.min(6 * U, w / 4, h / 4);
+  ux.beginPath(); ux.moveTo(x + c, y); ux.lineTo(x + w - c, y); ux.lineTo(x + w, y + c); ux.lineTo(x + w, y + h - c); ux.lineTo(x + w - c, y + h); ux.lineTo(x + c, y + h); ux.lineTo(x, y + h - c); ux.lineTo(x, y + c); ux.closePath();
+  ux.fillStyle = fill; ux.fill(); if (edge) { ux.strokeStyle = edge; ux.lineWidth = lw; ux.stroke(); }
+}
+function btn(x, y, w, h, label, onTap, style = 'normal', enabled = true) {
+  buttons.push({ x, y, w, h, onTap, enabled });
+  const fill = !enabled ? '#1a1c30' : style === 'gold' ? '#ffcf3f' : style === 'dark' ? '#0e1022' : '#262d50';
+  const edge = style === 'gold' ? '#c58f00' : '#3a4270';
+  pixelBox(x, y, w, h, fill, edge);
+  ux.fillStyle = style === 'gold' ? '#1b1400' : enabled ? '#ffffff' : '#5a6080';
+  ux.font = FONT(Math.min(18 * U, h * 0.4)); ux.textAlign = 'center'; ux.textBaseline = 'middle';
+  ux.fillText(label, x + w / 2, y + h / 2 + 1, w - 10);
+  ux.textBaseline = 'alphabetic';
+}
+function drawGlyph(e, x, y, size, variant = 'lit') {
+  ux.imageSmoothingEnabled = false;
+  ux.drawImage(GLYPH[e][variant], Math.round(x - size / 2), Math.round(y - size / 2), Math.round(size), Math.round(size));
+}
+function runeTile(x, y, s, e, state2) {
+  // state2: normal | picked | disabled
+  const col = EL[e].col;
+  pixelBox(x, y, s, s, state2 === 'picked' ? col : '#141730', state2 === 'picked' ? '#ffffff' : col, state2 === 'picked' ? 3 : 2);
+  drawGlyph(e, x + s / 2, y + s / 2, s * 0.62, state2 === 'picked' ? 'dark' : 'col');
+}
+
+function drawHUD() {
+  const p = 10 * U;
+  // 左上（塔的右邊，不要擋住法師）：暫停、波次、城牆
+  const lx = Math.max(p, OX + 66 * S);
+  btn(lx, p, 40 * U, 40 * U, 'II', () => { state = 'pause'; }, 'dark');
+  const hx = lx + 48 * U;
+  ux.textAlign = 'left'; ux.font = FONT(15 * U); ux.fillStyle = '#ffffff';
+  ux.fillText(run.endless ? tr('endless', { n: run.wave }) : tr('waveOf', { n: run.wave, m: run.maxWave }), hx, p + 15 * U);
+  const bw = Math.min(150 * U, W * 0.26), bh = 10 * U, by = p + 24 * U;
+  pixelBox(hx, by, bw, bh, '#1a0a14', '#4a2030', 1.5);
+  const k = Math.max(0, run.wallHp / run.wallMax);
+  ux.fillStyle = k > 0.5 ? '#5fe3b0' : k > 0.25 ? '#ffcf3f' : '#ff5d6a'; ux.fillRect(hx + 2, by + 2, (bw - 4) * k, bh - 4);
+  ux.font = FONT(10 * U, 700); ux.fillStyle = '#fff'; ux.textAlign = 'center'; ux.fillText(`${Math.max(0, Math.ceil(run.wallHp))}/${run.wallMax}`, hx + bw / 2, by + bh - 2 * U);
+  ux.textAlign = 'left'; ux.font = FONT(12 * U, 700); ux.fillStyle = '#c9cfe8'; ux.fillText(tr('score', { n: run.score }), hx + bw + 10 * U, by + bh - 1);
+  // 魔王血條
+  if (run.boss) {
+    const w2 = Math.min(W * 0.5, 320 * U), x2 = (W - w2) / 2, y2 = Math.max(0, OY) + 52 * U;
+    ux.textAlign = 'center'; ux.font = FONT(12 * U); ux.fillStyle = '#ff9ab8'; ux.fillText(trL('boss').replace(/approaches|來了/, '').trim() || 'Boss', W / 2, y2 - 4);
+    pixelBox(x2, y2, w2, 9 * U, '#1a0a14', '#ff5d8f', 1.5);
+    ux.fillStyle = '#ff5d8f'; ux.fillRect(x2 + 2, y2 + 2, (w2 - 4) * Math.max(0, run.boss.hp / run.boss.max), 9 * U - 4);
+  }
+}
+
+function drawBand() {
+  const top = H - BAND;
+  ux.fillStyle = '#0e1022'; ux.fillRect(0, top, W, BAND);
+  ux.fillStyle = '#2a3058'; ux.fillRect(0, top, W, 2);
+  const pad = 10 * U;
+  // 版面：橫向一排（手牌｜法術槽＋施放）；直向兩排
+  const handN = run.hand.length;
+  let tile, handX, handY, slotX, slotY, castW, castH, castX, castY, manaY;
+  if (!PORTRAIT) {
+    tile = Math.min(BAND - 34 * U, (W - pad * 2 - 3 * 10 * U) / (handN + 5.2));
+    handY = top + (BAND - tile) / 2 + 9 * U; handX = pad;
+    slotX = handX + handN * (tile + 6 * U) + 14 * U; slotY = handY;
+    castW = Math.max(tile * 1.9, 96 * U); castH = tile; castX = W - pad - castW; castY = handY;
+    manaY = top + 13 * U;
+  } else {
+    tile = Math.min((W - pad * 2 - (handN - 1) * 8 * U) / handN, 150 * 0.4 * U + 10);
+    handX = (W - (handN * tile + (handN - 1) * 8 * U)) / 2; handY = top + 28 * U;
+    slotY = handY + tile + 14 * U; slotX = pad; castH = tile; castW = W - pad * 2 - 3 * (tile + 6 * U) - 8 * U; castX = W - pad - castW; castY = slotY;
+    manaY = top + 13 * U;
+  }
+  // 魔力
+  ux.textAlign = 'left'; ux.font = FONT(11 * U, 700); ux.fillStyle = '#9ab8ff';
+  const pipW = 14 * U, pipH = 8 * U;
+  for (let i = 0; i < run.manaMax; i++) {
+    const x = pad + i * (pipW + 4 * U);
+    pixelBox(x, manaY - pipH / 2, pipW, pipH, i < run.mana ? '#57a0ff' : '#14183a', '#2a3a7a', 1.5);
+    if (i === run.mana && run.mana < run.manaMax) { ux.fillStyle = '#57a0ff88'; ux.fillRect(x + 2, manaY - pipH / 2 + 2, (pipW - 4) * run.manaT, pipH - 4); }
+  }
+  // 符文袋資訊
+  const bagCount = {}; run.bag.forEach((e) => (bagCount[e] = (bagCount[e] || 0) + 1));
+  let bx = pad + run.manaMax * (pipW + 4 * U) + 12 * U;
+  ux.font = FONT(11 * U, 700);
+  for (const e of ELS) { drawGlyph(e, bx + 5 * U, manaY, 10 * U, 'col'); ux.fillStyle = '#9aa3c7'; ux.fillText(String(bagCount[e] || 0), bx + 12 * U, manaY + 4 * U); bx += 30 * U; }
+  // 手牌
+  run.hand.forEach((h, i) => {
+    const x = handX + i * (tile + (PORTRAIT ? 8 : 6) * U), picked = run.picked.includes(i);
+    const pop = Math.min(1, (time - h.t) * 6);
+    ux.save(); ux.globalAlpha = pop; runeTile(x, handY + (picked ? -6 * U : 0) + (1 - pop) * 10, tile, h.e, picked ? 'picked' : 'normal'); ux.restore();
+    buttons.push({ x, y: handY - 6 * U, w: tile, h: tile + 6 * U, enabled: true, onTap: () => togglePick(i) });
+  });
+  // 法術槽
+  for (let i = 0; i < 3; i++) {
+    const x = slotX + i * (tile + 6 * U), r = run.picked[i];
+    if (r !== undefined) runeTile(x, slotY, tile, run.hand[r].e, 'normal');
+    else pixelBox(x, slotY, tile, tile, '#0a0c1a', '#262d50', 1.5);
+  }
+  // 施放鈕：顯示會放出什麼
+  const runes = run.picked.map((i) => run.hand[i].e), sp = runes.length ? resolveSpell(runes) : null;
+  const cost = runes.length ? castCost() : 0, can = sp && run.mana >= cost;
+  buttons.push({ x: castX, y: castY, w: castW, h: castH, enabled: true, onTap: castSpell });
+  pixelBox(castX, castY, castW, castH, can ? '#ffcf3f' : '#1a1c30', can ? '#c58f00' : '#3a4270');
+  ux.textAlign = 'center'; ux.textBaseline = 'middle';
+  if (sp) {
+    const known = save.book.includes(sp.id);
+    ux.fillStyle = can ? '#1b1400' : '#8a90b0'; ux.font = FONT(Math.min(16 * U, castH * 0.26));
+    ux.fillText((known ? spellName(sp.id) : tr('unknown')) + (sp.power > 1 ? ' +' : ''), castX + castW / 2, castY + castH * 0.36, castW - 10);
+    ux.font = FONT(Math.min(12 * U, castH * 0.2), 700);
+    ux.fillText(`${tr('cast')}   ${cost}◆`, castX + castW / 2, castY + castH * 0.7, castW - 10);
+  } else {
+    ux.fillStyle = '#5a6080'; ux.font = FONT(Math.min(14 * U, castH * 0.24));
+    ux.fillText(tr('cast'), castX + castW / 2, castY + castH / 2);
+  }
+  ux.textBaseline = 'alphabetic';
+  // 直向：用多出來的空間顯示已發現法術速查表
+  if (PORTRAIT) {
+    const y0 = slotY + tile + 18 * U, rowH = 26 * U, cols = 2, cw = (W - pad * 2 - 8 * U) / cols;
+    const rows = Math.floor((H - y0 - 8 * U) / rowH);
+    if (rows >= 2) {
+      ux.textAlign = 'left'; ux.font = FONT(11 * U, 800); ux.fillStyle = '#7a82a8';
+      ux.fillText(`${tr('spellbook')}  ${save.book.length}/${BOOK.length}`, pad, y0);
+      if (!save.book.length) { ux.font = FONT(12 * U, 700); ux.fillStyle = '#5a6290'; ux.fillText(tr('bookEmpty'), pad, y0 + 22 * U, W - pad * 2); }
+      save.book.slice(0, (rows - 1) * cols).forEach((id, i) => {
+        const x = pad + (i % cols) * (cw + 8 * U), y = y0 + 8 * U + Math.floor(i / cols) * rowH;
+        pixelBox(x, y, cw, rowH - 4 * U, '#141730', '#232a4a', 1);
+        const runes = id === 'PRISM' ? ['F', 'I', 'S'] : [...id], gs = 13 * U;
+        runes.forEach((e, k) => drawGlyph(e, x + 10 * U + k * gs, y + (rowH - 4 * U) / 2, gs * 0.85, 'col'));
+        ux.fillStyle = '#e6e9f5'; ux.font = FONT(11 * U, 800); ux.textBaseline = 'middle';
+        ux.fillText(spellName(id), x + 14 * U + 3 * gs, y + (rowH - 4 * U) / 2 + 1, cw - 18 * U - 3 * gs); ux.textBaseline = 'alphabetic';
+      });
+    }
+  }
+  // 第一波的引導
+  if (run.wave === 1 && run.castCount === 0) {
+    const msg = run.picked.length ? tr('tapCast') : tr('pickRunes');
+    const bob = Math.sin(time * 5) * 3 * U;
+    ux.font = FONT(13 * U); ux.textAlign = 'center';
+    const tx = run.picked.length ? castX + castW / 2 : handX + (handN * (tile + 6 * U)) / 2, ty = (run.picked.length ? castY : handY) - 14 * U + bob;
+    const tw = ux.measureText(msg).width + 20 * U;
+    pixelBox(tx - tw / 2, ty - 18 * U, tw, 24 * U, '#ffcf3f', '#c58f00', 1.5);
+    ux.fillStyle = '#1b1400'; ux.fillText(msg, tx, ty - 1 * U);
+  }
+}
+function togglePick(i) {
+  const k = run.picked.indexOf(i);
+  if (k >= 0) { run.picked.splice(k, 1); SFX.unrune(); }
+  else if (run.picked.length < 3) { run.picked.push(i); SFX.rune(run.hand[i].e); }
+}
+
+function drawFloaters() {
+  ux.textAlign = 'center';
+  for (const f of floaters) {
+    const p = toScreen(f.x, f.y), a = Math.min(1, f.t * 3);
+    ux.globalAlpha = a; ux.font = FONT(11 * U * f.size * Math.max(1, S / 2.2));
+    ux.lineWidth = 3 * U; ux.strokeStyle = '#0b0d1a'; ux.strokeText(f.text, p.x, p.y); ux.fillStyle = f.col; ux.fillText(f.text, p.x, p.y);
+  }
+  ux.globalAlpha = 1;
+}
+function drawBanner() {
+  if (banner) {
+    banner.t -= 1 / 60;
+    if (banner.t <= 0) { banner = null; return; }
+    const a = Math.min(1, banner.t * 2, (2.4 - banner.t) * 5);
+    ux.globalAlpha = a; ux.textAlign = 'center';
+    const y = Math.max(0, OY) + (H - BAND - Math.max(0, OY)) * 0.34;
+    ux.font = FONT(30 * U, 900); ux.lineWidth = 6 * U; ux.strokeStyle = '#0b0d1a'; ux.strokeText(banner.title, W / 2, y); ux.fillStyle = banner.col; ux.fillText(banner.title, W / 2, y);
+    if (banner.sub) { ux.font = FONT(15 * U, 800); ux.lineWidth = 4 * U; ux.strokeText(banner.sub, W / 2, y + 26 * U); ux.fillStyle = '#ffffff'; ux.fillText(banner.sub, W / 2, y + 26 * U); }
+    ux.globalAlpha = 1;
+  }
+  if (toast && time < toast.until) {
+    const a = Math.min(1, (toast.until - time) * 3);
+    ux.globalAlpha = a; ux.font = FONT(13 * U, 700); ux.textAlign = 'center';
+    const tw = Math.min(W - 20, ux.measureText(toast.text).width + 28 * U), y = OY + SH * S - 30 * U;
+    pixelBox((W - tw) / 2, y - 16 * U, tw, 26 * U, '#0e1022ee', '#3a4270', 1.5);
+    ux.fillStyle = '#ffffff'; ux.textBaseline = 'middle'; ux.fillText(toast.text, W / 2, y - 3 * U, tw - 16); ux.textBaseline = 'alphabetic';
+    ux.globalAlpha = 1;
+  }
+}
+
+/* ---------- 各畫面 ---------- */
+function panel(w, h) {
+  ux.fillStyle = '#05061099'; ux.fillRect(0, 0, W, H);
+  const x = (W - w) / 2, y = (H - h) / 2;
+  pixelBox(x, y, w, h, '#151a2e', '#3a4270', 2);
+  return { x, y };
+}
+function drawTitle() {
+  ux.fillStyle = '#0b0d1a99'; ux.fillRect(0, 0, W, H);
+  ux.textAlign = 'center';
+  const big = Math.min(W * 0.11, 64 * U), cy = H * 0.3;
+  ux.font = FONT(big, 900); ux.lineWidth = 8 * U; ux.strokeStyle = '#0b0d1a'; ux.strokeText(tr('title'), W / 2, cy); ux.fillStyle = '#ffcf3f'; ux.fillText(tr('title'), W / 2, cy);
+  ux.font = FONT(Math.min(16 * U, W * 0.04), 700); ux.fillStyle = '#e6e9f5'; ux.fillText(tr('tagline'), W / 2, cy + big * 0.55, W - 30);
+  // 四種元素
+  ELS.forEach((e, i) => { const s = 30 * U, x = W / 2 + (i - 1.5) * (s + 12 * U) - s / 2; runeTile(x, cy + big * 0.8, s, e, 'normal'); });
+  const bw = Math.min(260 * U, W * 0.7), bh = 50 * U; let y = cy + big * 0.8 + 30 * U + 18 * U;
+  btn((W - bw) / 2, y, bw, bh, `▶  ${tr('play')}`, () => { if (!save.seenHowto) { state = 'howto'; howtoThen = 'play'; } else newRun(); }, 'gold'); y += bh + 10 * U;
+  const hw = (bw - 10 * U) / 2;
+  btn((W - bw) / 2, y, hw, 42 * U, `${tr('spellbook')} ${save.book.length}/${BOOK.length}`, () => { state = 'book'; bookFrom = 'title'; });
+  btn((W - bw) / 2 + hw + 10 * U, y, hw, 42 * U, tr('howto'), () => { state = 'howto'; howtoThen = 'title'; });
+  if (save.bestScore) { ux.font = FONT(13 * U, 700); ux.fillStyle = '#9aa3c7'; ux.fillText(`${tr('best', { n: save.bestScore })}   ${tr('wave', { n: save.bestWave })}`, W / 2, y + 42 * U + 24 * U); }
+  // 音樂開關（左上，右上留給網站的離開鈕）
+  btn(10 * U, 10 * U, 44 * U, 40 * U, save.music ? '♪' : '♪̸', toggleMusic, 'dark');
+}
+function toggleMusic() { save.music = !save.music; persist(); if (musicGain) musicGain.gain.value = save.music ? 0.22 : 0; }
+let howtoThen = 'title', bookFrom = 'title';
+function drawHowto() {
+  const w = Math.min(W - 24 * U, 520 * U), h = Math.min(H - 24 * U, 330 * U), { x, y } = panel(w, h);
+  ux.textAlign = 'left'; ux.fillStyle = '#ffcf3f'; ux.font = FONT(22 * U, 900); ux.fillText(tr('howto'), x + 20 * U, y + 36 * U);
+  const lines = MicroGame.t(T.howtoText);
+  ux.font = FONT(Math.min(14 * U, (h - 120 * U) / lines.length / 1.9), 700); ux.fillStyle = '#e6e9f5';
+  let ly = y + 66 * U;
+  lines.forEach((l, i) => { ux.fillStyle = '#ffcf3f'; ux.fillText(String(i + 1), x + 20 * U, ly); ux.fillStyle = '#e6e9f5'; wrapText(l, x + 40 * U, ly, w - 60 * U, 18 * U).forEach(() => (ly += 0)); ly += 18 * U * wrapCount + 8 * U; });
+  btn(x + w - 150 * U, y + h - 56 * U, 130 * U, 42 * U, howtoThen === 'play' ? `▶ ${tr('play')}` : tr('back'), () => { save.seenHowto = true; persist(); if (howtoThen === 'play') newRun(); else state = 'title'; }, 'gold');
+}
+let wrapCount = 1;
+function wrapText(text, x, y, maxW, lh) {
+  // 中文逐字、英文逐詞換行
+  const words = /[一-鿿]/.test(text) ? [...text] : text.split(' ');
+  const sep = /[一-鿿]/.test(text) ? '' : ' ';
+  let line = '', n = 0;
+  for (const w of words) {
+    const test = line ? line + sep + w : w;
+    if (ux.measureText(test).width > maxW && line) { ux.fillText(line, x, y + n * lh); n++; line = w; } else line = test;
+  }
+  if (line) { ux.fillText(line, x, y + n * lh); n++; }
+  wrapCount = n;
+  return [];
+}
+function drawBook() {
+  const w = Math.min(W - 16 * U, 640 * U), h = H - 16 * U, { x, y } = panel(w, h);
+  ux.textAlign = 'left'; ux.fillStyle = '#ffcf3f'; ux.font = FONT(20 * U, 900); ux.fillText(tr('spellbook'), x + 16 * U, y + 30 * U);
+  ux.font = FONT(12 * U, 700); ux.fillStyle = '#9aa3c7'; ux.textAlign = 'right'; ux.fillText(tr('found', { n: save.book.length, m: BOOK.length }), x + w - 16 * U, y + 30 * U);
+  const cols = W > 560 ? 4 : 2, gap = 6 * U, cw = (w - 32 * U - gap * (cols - 1)) / cols, rows = Math.ceil(BOOK.length / cols);
+  const ch = Math.min(40 * U, (h - 100 * U - gap * (rows - 1)) / rows);
+  BOOK.forEach((id, i) => {
+    const cx0 = x + 16 * U + (i % cols) * (cw + gap), cy0 = y + 44 * U + Math.floor(i / cols) * (ch + gap), known = save.book.includes(id);
+    pixelBox(cx0, cy0, cw, ch, known ? '#1e2440' : '#10132a', known ? '#3a4270' : '#1e2440', 1.5);
+    const gs = ch * 0.5, n = id === 'PRISM' ? 3 : id.length;
+    for (let k = 0; k < n; k++) {
+      const gx = cx0 + 8 * U + gs / 2 + k * (gs * 0.8), gy = cy0 + ch / 2;
+      if (known) drawGlyph(id === 'PRISM' ? ['F', 'I', 'S'][k] : id[k], gx, gy, gs * 0.75, 'col');
+      else { ux.fillStyle = '#3a4270'; ux.font = FONT(gs * 0.7, 900); ux.textAlign = 'center'; ux.textBaseline = 'middle'; ux.fillText('?', gx, gy); }
+    }
+    ux.textAlign = 'left'; ux.textBaseline = 'middle'; ux.font = FONT(Math.min(13 * U, ch * 0.34), 800); ux.fillStyle = known ? '#ffffff' : '#4a5070';
+    ux.fillText(known ? spellName(id) : tr('unknown'), cx0 + 12 * U + gs * 2.6, cy0 + ch / 2, cw - gs * 2.6 - 16 * U);
+    ux.textBaseline = 'alphabetic';
+  });
+  btn(x + w - 130 * U, y + h - 52 * U, 114 * U, 40 * U, tr('back'), () => { state = bookFrom; }, 'gold');
+}
+function drawReward() {
+  const w = Math.min(W - 20 * U, 600 * U), h = Math.min(H - 20 * U, PORTRAIT ? 470 * U : 260 * U), { x, y } = panel(w, h);
+  ux.textAlign = 'center'; ux.fillStyle = '#5fe3b0'; ux.font = FONT(14 * U, 800); ux.fillText(tr('waveClear', { n: run.wave }), W / 2, y + 26 * U);
+  ux.fillStyle = '#ffffff'; ux.font = FONT(22 * U, 900); ux.fillText(tr('chooseReward'), W / 2, y + 52 * U);
+  const n = rewards.length, gap = 10 * U;
+  const vertical = PORTRAIT;
+  const cw = vertical ? w - 32 * U : (w - 32 * U - gap * (n - 1)) / n, ch = vertical ? (h - 90 * U - gap * (n - 1)) / n : h - 90 * U;
+  rewards.forEach((r, i) => {
+    const cx0 = vertical ? x + 16 * U : x + 16 * U + i * (cw + gap), cy0 = vertical ? y + 70 * U + i * (ch + gap) : y + 70 * U;
+    let title, desc, icon;
+    if (r.kind === 'relic') { title = MicroGame.t(RELICS[r.id].n); desc = MicroGame.t(RELICS[r.id].d); icon = RELICS[r.id].icon; }
+    if (r.kind === 'add') { title = tr('addRune', { e: elName(r.e) }); desc = tr('addRuneD', { e: elName(r.e) }); icon = r.e; }
+    if (r.kind === 'purge') { title = tr('purge', { e: elName(r.e) }); desc = tr('purgeD', { e: elName(r.e) }); icon = r.e; }
+    if (r.kind === 'repair') { title = tr('repair'); desc = tr('repairD'); icon = 'R'; }
+    buttons.push({ x: cx0, y: cy0, w: cw, h: ch, enabled: true, onTap: () => takeReward(r) });
+    pixelBox(cx0, cy0, cw, ch, '#1e2440', r.kind === 'relic' ? '#ffcf3f' : '#3a4270', 2);
+    const is = Math.min(34 * U, ch * 0.32);
+    const ix = vertical ? cx0 + 14 * U + is / 2 : cx0 + cw / 2, iy = vertical ? cy0 + ch / 2 : cy0 + 16 * U + is / 2;
+    if (EL[icon]) { drawGlyph(icon, ix, iy, is, 'col'); if (r.kind === 'purge') { ux.strokeStyle = '#ff5d6a'; ux.lineWidth = 3 * U; ux.beginPath(); ux.moveTo(ix - is / 2, iy + is / 2); ux.lineTo(ix + is / 2, iy - is / 2); ux.stroke(); } }
+    else { ux.font = FONT(is * 0.8, 900); ux.textAlign = 'center'; ux.textBaseline = 'middle'; ux.fillStyle = icon === 'R' ? '#5fe3b0' : icon === 'M' ? '#57a0ff' : '#c49aff'; ux.fillText(icon === 'R' ? '♥' : icon === 'M' ? '◆' : '✦', ix, iy); ux.textBaseline = 'alphabetic'; }
+    ux.textAlign = vertical ? 'left' : 'center';
+    const tx = vertical ? cx0 + 28 * U + is : cx0 + cw / 2, tw = vertical ? cw - 40 * U - is : cw - 16 * U;
+    ux.fillStyle = '#ffffff'; ux.font = FONT(15 * U, 900);
+    ux.fillText(title, tx, vertical ? cy0 + ch / 2 - 6 * U : cy0 + 32 * U + is, tw);
+    ux.fillStyle = '#c9cfe8'; ux.font = FONT(12 * U, 700);
+    wrapText(desc, tx, vertical ? cy0 + ch / 2 + 12 * U : cy0 + 54 * U + is, tw, 15 * U);
+  });
+}
+function drawOver(win) {
+  const w = Math.min(W - 24 * U, 440 * U), h = Math.min(H - 24 * U, 250 * U), { x, y } = panel(w, h);
+  ux.textAlign = 'center'; ux.font = FONT(26 * U, 900); ux.fillStyle = win ? '#ffcf3f' : '#ff5d6a';
+  ux.fillText(win ? tr('victory') : tr('gameOver'), W / 2, y + 44 * U);
+  ux.font = FONT(13 * U, 700); ux.fillStyle = '#e6e9f5';
+  if (win) wrapText(tr('victorySub'), x + 24 * U, y + 76 * U, w - 48 * U, 17 * U);
+  else ux.fillText(tr('stats', { w: run.wave, k: run.kills, s: run.score }), W / 2, y + 80 * U, w - 30 * U);
+  ux.textAlign = 'center'; ux.fillStyle = '#7fe0ff'; ux.font = FONT(13 * U, 800);
+  ux.fillText(tr('found', { n: save.book.length, m: BOOK.length }) + (run.discovered.length ? `  (+${run.discovered.length})` : ''), W / 2, y + 112 * U);
+  if (!win) { ux.fillStyle = '#9aa3c7'; ux.fillText(tr('best', { n: save.bestScore }), W / 2, y + 134 * U); }
+  const bw = (w - 48 * U - 10 * U) / 2, by = y + h - 60 * U;
+  if (win) {
+    btn(x + 24 * U, by, bw, 44 * U, tr('menu'), () => { state = 'title'; });
+    btn(x + 34 * U + bw, by, bw, 44 * U, tr('keepGoing'), () => { run.endless = true; run.maxWave = Infinity; offerRewards(); }, 'gold');
+  } else {
+    btn(x + 24 * U, by, bw, 44 * U, tr('menu'), () => { state = 'title'; enemies = []; });
+    btn(x + 34 * U + bw, by, bw, 44 * U, tr('retry'), () => newRun(), 'gold');
+  }
+}
+function drawPause() {
+  const w = Math.min(W - 24 * U, 320 * U), h = 260 * U, { x, y } = panel(w, h);
+  ux.textAlign = 'center'; ux.fillStyle = '#fff'; ux.font = FONT(22 * U, 900); ux.fillText(tr('paused'), W / 2, y + 38 * U);
+  const bw = w - 48 * U; let by = y + 58 * U;
+  btn(x + 24 * U, by, bw, 42 * U, `▶ ${tr('resume')}`, () => { state = 'run'; }, 'gold'); by += 50 * U;
+  btn(x + 24 * U, by, bw, 40 * U, tr('spellbook'), () => { state = 'book'; bookFrom = 'pause'; }); by += 48 * U;
+  btn(x + 24 * U, by, (bw - 8 * U) / 2, 40 * U, tr('restart'), () => newRun());
+  btn(x + 32 * U + (bw - 8 * U) / 2, by, (bw - 8 * U) / 2, 40 * U, tr('menu'), () => { state = 'title'; enemies = []; }); by += 48 * U;
+  btn(x + 24 * U, by, bw, 36 * U, save.music ? '♪ ON' : '♪ OFF', toggleMusic, 'dark');
+}
+
+/* ---------- 輸入 ---------- */
+ui.addEventListener('pointerdown', (e) => {
+  audio();
+  const x = e.clientX, y = e.clientY;
+  for (let i = buttons.length - 1; i >= 0; i--) {
+    const b = buttons[i];
+    if (b.enabled && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { SFX.tap(); b.onTap(); return; }
+  }
+  // 點戰場：指定目標
+  if (state === 'run' && y < H - BAND) {
+    const p = toScene(x, y);
+    let best = null, bd = 30;
+    for (const en of enemies) { const d = Math.hypot(en.x - p.x, en.y - en.d.h / 2 - p.y); if (d < bd) { bd = d; best = en; } }
+    target = best;
+  }
+});
+addEventListener('keydown', (e) => {
+  if (state !== 'run') { if (e.key === 'Enter' || e.key === ' ') { if (state === 'title') { audio(); newRun(); } } return; }
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= run.hand.length) togglePick(n - 1);
+  const map = { f: 'F', i: 'I', s: 'S', e: 'E', q: 'F', w: 'I', r: 'E', t: 'S' };
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); castSpell(); }
+  if (e.key === 'Escape' || e.key === 'p') state = 'pause';
+  if (e.key === 'Backspace') run.picked = [];
+});
+
+/* ---------- 主迴圈 ---------- */
+let last = performance.now();
+// 標題畫面背景：一些敵人在走、偶爾放法術
+function titleAmbience(dt) {
+  if (Math.random() < dt * 0.5) spawnFx(['strike', 'frostNova', 'flamePillar', 'earthSpike', 'plasma'][(Math.random() * 5) | 0], { x: 140 + Math.random() * 220, y: GROUND }, 1.5);
+}
+function loop(now) {
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (hitstop > 0) { hitstop -= dt; dt *= 0.15; }
+  const paused = state === 'pause' || state === 'book' && bookFrom === 'pause';
+  if (!paused) update(dt);
+  if (state === 'title' || state === 'howto' || (state === 'book' && bookFrom === 'title')) titleAmbience(dt);
+  musicTick();
+  drawScene();
+  ux.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ux.clearRect(0, 0, W, H);
+  ux.imageSmoothingEnabled = false;
+  buttons = [];
+  // 場景以外的區域
+  ux.fillStyle = '#0b0d1a';
+  if (OX > 0) { ux.fillRect(0, 0, OX, H - BAND); ux.fillRect(W - OX, 0, OX, H - BAND); }
+  if (OY > 0) ux.fillRect(0, 0, W, OY);
+  if (run && ['run', 'pause', 'reward', 'over', 'victory'].includes(state) || (state === 'book' && bookFrom === 'pause')) {
+    drawFloaters(); drawHUD(); drawBand(); drawBanner();
+    if (state === 'pause') { buttons = []; drawPause(); }
+    if (state === 'book') { buttons = []; drawBook(); }
+    if (state === 'reward') { buttons = []; drawReward(); }
+    if (state === 'over') { buttons = []; drawOver(false); }
+    if (state === 'victory') { buttons = []; drawOver(true); }
+  } else {
+    ux.fillStyle = '#0e1022'; ux.fillRect(0, H - BAND, W, BAND);
+    if (state === 'title') drawTitle();
+    if (state === 'howto') drawHowto();
+    if (state === 'book') drawBook();
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- 測試掛鉤（自動化測試用） ---------- */
+window.__rs = {
+  get state() { return state; }, get run() { return run; }, get enemies() { return enemies; }, get save() { return save; }, get effects() { return effects; },
+  start() { newRun(); },
+  give(runes) { run.hand = runes.map((e) => ({ e, t: time })); run.picked = runes.map((_, i) => i); run.mana = run.manaMax; },
+  cast: () => castSpell(),
+  step(n = 60) { for (let i = 0; i < n; i++) update(1 / 60); },
+  goto(s) { state = s; },
+  resolve: resolveSpell,
+  spawn(type, x) { spawnEnemy({ type }); const e = enemies[enemies.length - 1]; if (x) e.x = x; return e; },
+  reward: (i) => takeReward(rewards[i]), get rewards() { return rewards; },
+};
+</script>
+</body>
+</html>

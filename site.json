@@ -1,0 +1,14 @@
+{
+  "support": {
+    "github": "",
+    "links": [
+      {
+        "id": "kofi",
+        "icon": "☕",
+        "label": { "en": "Buy me a coffee on Ko-fi", "zh": "在 Ko-fi 請我喝杯咖啡" },
+        "desc": { "en": "One-time or monthly support. A support page is on the way.", "zh": "單次或每月贊助。贊助頁面準備中。" },
+        "url": ""
+      }
+    ]
+  }
+}

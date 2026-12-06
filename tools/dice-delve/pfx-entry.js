@@ -1,0 +1,27 @@
+import { createFrame, clearFrame, createFx, composite } from '../pixelfx/src/core/index.js';
+import * as swordSlash from '../pixelfx/src/fx/melee/sword-slash.js';
+import * as doubleSlash from '../pixelfx/src/fx/melee/double-slash.js';
+import * as daggerFlurry from '../pixelfx/src/fx/melee/dagger-flurry.js';
+import * as hammerSmash from '../pixelfx/src/fx/melee/hammer-smash.js';
+import * as clawSwipe from '../pixelfx/src/fx/melee/claw-swipe.js';
+import * as thrust from '../pixelfx/src/fx/melee/thrust.js';
+import * as hitSpark from '../pixelfx/src/fx/impacts/hit-spark.js';
+import * as critHit from '../pixelfx/src/fx/impacts/crit-hit.js';
+import * as shieldBlock from '../pixelfx/src/fx/impacts/shield-block.js';
+import * as bluntHit from '../pixelfx/src/fx/impacts/blunt-hit.js';
+import * as heal from '../pixelfx/src/fx/holy/heal.js';
+import * as lifeSteal from '../pixelfx/src/fx/shadow/life-steal.js';
+import * as curse from '../pixelfx/src/fx/shadow/curse.js';
+import * as fireball from '../pixelfx/src/fx/fire/fireball.js';
+import * as snowBurst from '../pixelfx/src/fx/ice/snowflake-burst.js';
+import * as zapHit from '../pixelfx/src/fx/lightning/zap-hit.js';
+import * as pow from '../pixelfx/src/fx/explosions/cartoon-pow.js';
+import * as poof from '../pixelfx/src/fx/spawn/poof.js';
+import * as torch from '../pixelfx/src/fx/fire/torch.js';
+import * as confetti from '../pixelfx/src/fx/ui/confetti.js';
+import * as levelUp from '../pixelfx/src/fx/ui/level-up.js';
+import * as collect from '../pixelfx/src/fx/pickups/collect-burst.js';
+import * as manaBurst from '../pixelfx/src/fx/arcane/mana-burst.js';
+import * as portal from '../pixelfx/src/fx/spawn/spawn-portal.js';
+window.PFX = { createFrame, clearFrame, createFx, composite,
+  fx: { swordSlash, doubleSlash, daggerFlurry, hammerSmash, clawSwipe, thrust, hitSpark, critHit, shieldBlock, bluntHit, heal, lifeSteal, curse, fireball, snowBurst, zapHit, pow, poof, torch, confetti, levelUp, collect, manaBurst, portal } };

@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dice Delve</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0b14; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #scene { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #ui { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+<script src="../../sdk/microgame.js"></script>
+<script>/*PFX*/</script>
+</head>
+<body>
+<canvas id="scene" width="168" height="105"></canvas>
+<canvas id="ui"></canvas>
+<script>
+'use strict';
+/* =========================================================================
+   DICE DELVE — 骰子地城
+   每回合擲骰，把骰子放進裝備卡發動效果。看清楚敵人的下一步，決定攻擊、防禦還是補血。
+   三層地城，每層最後一隻魔王。每場戰鬥後選獎勵打造你的裝備。
+   ========================================================================= */
+
+/* ---------- 文字 ---------- */
+const T = {
+  title: { en: 'DICE DELVE', zh: '骰子地城' },
+  tagline: { en: 'Roll dice. Slot them into gear. Survive the deep.', zh: '擲骰子，放進裝備，活著走出地城。' },
+  play: { en: 'New run', zh: '開始冒險' },
+  daily: { en: 'Daily delve', zh: '每日挑戰' },
+  dailyDesc: { en: 'Same dice and dungeon for everyone today', zh: '今天所有人的骰子與地城都一樣' },
+  howto: { en: 'How to play', zh: '玩法' },
+  endTurn: { en: 'End turn', zh: '結束回合' },
+  floor: { en: 'Floor {f}-{n}', zh: '第 {f} 層 - {n}' },
+  boss: { en: 'Boss', zh: '魔王' },
+  victory: { en: 'Victory!', zh: '勝利！' },
+  defeat: { en: 'You fell in the dungeon', zh: '你倒在地城裡了' },
+  escaped: { en: 'You escaped the dungeon!', zh: '你走出地城了！' },
+  chooseReward: { en: 'Choose a reward', zh: '選擇一項獎勵' },
+  skip: { en: 'Skip', zh: '略過' },
+  newCard: { en: 'New gear', zh: '新裝備' },
+  upgrade: { en: 'Upgrade', zh: '升級' },
+  maxhp: { en: '+6 max HP', zh: '生命上限 +6' },
+  maxhpD: { en: 'Raise max HP by 6 and heal 6.', zh: '生命上限 +6，並回復 6 點。' },
+  extraDie: { en: '+1 die', zh: '多一顆骰子' },
+  extraDieD: { en: 'Roll one more die every turn.', zh: '每回合多擲一顆骰子。' },
+  rest: { en: 'Campfire', zh: '營火' },
+  restD: { en: 'Heal 40% of max HP.', zh: '回復 40% 生命。' },
+  forge: { en: 'Forge', zh: '鍛造' },
+  forgeD: { en: 'Upgrade any gear.', zh: '升級任一件裝備。' },
+  pickUpgrade: { en: 'Choose gear to upgrade', zh: '選一件裝備升級' },
+  replace: { en: 'Your pack is full — choose gear to replace', zh: '背包滿了，選一件要替換的裝備' },
+  campChoice: { en: 'A quiet room', zh: '安靜的房間' },
+  menu: { en: 'Title', zh: '標題' },
+  again: { en: 'New run', zh: '再冒險一次' },
+  resume: { en: 'Resume', zh: '繼續' },
+  paused: { en: 'Paused', zh: '暫停' },
+  abandon: { en: 'Abandon run', zh: '放棄這次冒險' },
+  score: { en: 'Score {n}', zh: '分數 {n}' },
+  best: { en: 'Best {n}', zh: '最佳 {n}' },
+  dailyBest: { en: 'Today’s best {n}', zh: '今日最佳 {n}' },
+  runStats: { en: 'Floor {f}   Enemies {k}   Score {s}', zh: '到達第 {f} 層　擊倒 {k}　分數 {s}' },
+  dailyCode: { en: 'Daily {d}', zh: '每日挑戰 {d}' },
+  locked: { en: 'LOCKED', zh: '被鎖住' },
+  used: { en: 'USED', zh: '已使用' },
+  needs: { en: 'Needs', zh: '需要' },
+  tapDie: { en: 'Drag a die onto your gear', zh: '把骰子拖到裝備上' },
+  tapEnd: { en: 'Out of moves? End your turn', zh: '沒有可用的骰子了？結束回合' },
+  intentHint: { en: 'Icons above enemies show what they’ll do next', zh: '敵人頭上的圖示是它下一步要做的事' },
+  enemyTurn: { en: 'Enemy turn', zh: '敵人回合' },
+  yourTurn: { en: 'Your turn', zh: '你的回合' },
+  frozenDie: { en: 'A die is frozen!', zh: '一顆骰子被凍住了！' },
+  cursed: { en: 'Cursed: one less die', zh: '詛咒：少擲一顆骰子' },
+  gearLocked: { en: 'Gear locked!', zh: '裝備被鎖住了！' },
+  howtoText: {
+    en: ['Each turn you roll dice. Drag a die onto a piece of gear to use it.', 'Gear has rules: some take any die, some only low, high, odd or even numbers.', 'Icons over enemies show their next move: ⚔ attack, ◆ block, and more.', 'Block soaks up damage until your next turn. Plan around what’s coming.', 'Win fights to earn gear and upgrades. Beat the boss on each of 3 floors.'],
+    zh: ['每回合擲骰子，把骰子拖到裝備上使用。', '每件裝備有條件：有的任何點數都行，有的只收小點、大點、奇數或偶數。', '敵人頭上的圖示是下一步：⚔ 攻擊、◆ 格擋，還有其他招式。', '格擋會吸收傷害，直到你下回合開始。看準敵人的招式再分配骰子。', '打贏戰鬥獲得裝備和升級。打倒三層樓的魔王就通關。'],
+  },
+  any: { en: 'ANY', zh: '任意' },
+  even: { en: 'EVEN', zh: '偶數' },
+  odd: { en: 'ODD', zh: '奇數' },
+  lv: { en: 'Lv{n}', zh: 'Lv{n}' },
+};
+const tr = (k, v = {}) => MicroGame.t(T[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+const L = (o) => MicroGame.t(o);
+
+/* ---------- 亂數（每日挑戰要可重現） ---------- */
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let rng = Math.random;
+const rint = (n) => Math.floor(rng() * n);
+const pick = (a) => a[rint(a.length)];
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function todayKey() { const d = new Date(Date.now() + 8 * 3600e3); return d.toISOString().slice(0, 10); } // 以台灣時間換日
+function seedOf(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+
+/* ---------- 裝備 ----------
+   req(v, lv) 回傳這顆骰子能不能放；use(ctx) 執行效果。每回合可用次數 uses。 */
+const CARDS = {
+  sword: { n: { en: 'Sword', zh: '長劍' }, col: '#c9d4e8', req: () => true, reqT: 'any',
+    d: (lv) => ({ en: `Deal ${lv > 1 ? '🎲+2' : '🎲'} damage`, zh: `造成 ${lv > 1 ? '🎲+2' : '🎲'} 傷害` }), val: (v, lv) => v + (lv > 1 ? 2 : 0), kind: 'atk', fx: 'swordSlash' },
+  shield: { n: { en: 'Shield', zh: '盾牌' }, col: '#7fb0ff', req: () => true, reqT: 'any',
+    d: (lv) => ({ en: `Gain ${lv > 1 ? '🎲+2' : '🎲'} block`, zh: `獲得 ${lv > 1 ? '🎲+2' : '🎲'} 格擋` }), val: (v, lv) => v + (lv > 1 ? 2 : 0), kind: 'block' },
+  dagger: { n: { en: 'Dagger', zh: '匕首' }, col: '#e8e0a0', req: (v, lv) => v <= (lv > 1 ? 4 : 3), reqT: (lv) => (lv > 1 ? '≤4' : '≤3'),
+    d: () => ({ en: 'Deal 🎲×2 damage', zh: '造成 🎲×2 傷害' }), val: (v) => v * 2, kind: 'atk', fx: 'daggerFlurry' },
+  hammer: { n: { en: 'Warhammer', zh: '戰鎚' }, col: '#d8a070', req: (v) => v >= 5, reqT: '5+',
+    d: (lv) => ({ en: `Deal 🎲+${lv > 1 ? 6 : 4}${lv > 1 ? ', stun' : ''}`, zh: `造成 🎲+${lv > 1 ? 6 : 4} 傷害${lv > 1 ? '，暈眩' : ''}` }), val: (v, lv) => v + (lv > 1 ? 6 : 4), kind: 'atk', fx: 'hammerSmash', stun: (lv) => lv > 1 },
+  twin: { n: { en: 'Twin Blades', zh: '雙刃' }, col: '#a0e8c8', req: (v) => v % 2 === 0, reqT: 'even',
+    d: (lv) => ({ en: `Hit ALL enemies for ${lv > 1 ? '🎲+2' : '🎲'}`, zh: `對所有敵人造成 ${lv > 1 ? '🎲+2' : '🎲'}` }), val: (v, lv) => v + (lv > 1 ? 2 : 0), kind: 'aoe', fx: 'doubleSlash' },
+  wand: { n: { en: 'Fire Wand', zh: '火焰杖' }, col: '#ff8a5a', req: (v) => v % 2 === 1, reqT: 'odd',
+    d: (lv) => ({ en: `Deal 🎲, burn ${lv > 1 ? 5 : 3}`, zh: `造成 🎲 傷害，燃燒 ${lv > 1 ? 5 : 3}` }), val: (v) => v, kind: 'atk', burn: (lv) => (lv > 1 ? 5 : 3) },
+  frost: { n: { en: 'Frost Staff', zh: '冰霜杖' }, col: '#9ae8ff', req: () => true, reqT: 'any',
+    d: (lv) => ({ en: `Deal ½🎲. ${lv > 1 ? '4' : '5'}+ freezes`, zh: `造成 ½🎲 傷害，${lv > 1 ? '4' : '5'} 以上冰凍` }), val: (v) => Math.ceil(v / 2), kind: 'atk', freeze: (v, lv) => v >= (lv > 1 ? 4 : 5) },
+  potion: { n: { en: 'Potion', zh: '藥水' }, col: '#ff7ab8', req: () => true, reqT: 'any', perFight: (lv) => (lv > 1 ? 2 : 1),
+    d: (lv) => ({ en: `Heal 🎲+2 (${lv > 1 ? 2 : 1}/fight)`, zh: `回復 🎲+2（每場 ${lv > 1 ? 2 : 1} 次）` }), val: (v) => v + 2, kind: 'heal' },
+  whet: { n: { en: 'Whetstone', zh: '磨刀石' }, col: '#b8b8c8', req: (v) => v < 6, reqT: '≤5',
+    d: (lv) => ({ en: `Die +${lv > 1 ? 2 : 1}`, zh: `骰子 +${lv > 1 ? 2 : 1}` }), kind: 'bump', amt: (lv) => (lv > 1 ? 2 : 1) },
+  charm: { n: { en: 'Reroll Charm', zh: '重擲護符' }, col: '#d0a0ff', req: () => true, reqT: 'any', uses: (lv) => (lv > 1 ? 2 : 1),
+    d: (lv) => ({ en: `Reroll a die (${lv > 1 ? 2 : 1}/turn)`, zh: `重擲一顆骰子（每回合 ${lv > 1 ? 2 : 1} 次）` }), kind: 'reroll' },
+  split: { n: { en: 'Splitter', zh: '分裂器' }, col: '#ffd070', req: (v, lv) => v >= (lv > 1 ? 3 : 4), reqT: (lv) => (lv > 1 ? '3+' : '4+'),
+    d: () => ({ en: 'Split into two dice', zh: '分成兩顆骰子' }), kind: 'split' },
+  fang: { n: { en: 'Vampire Fang', zh: '吸血獠牙' }, col: '#ff5a6a', req: (v) => v >= 4, reqT: '4+',
+    d: (lv) => ({ en: `Deal 🎲, heal ${lv > 1 ? '🎲' : '½🎲'}`, zh: `造成 🎲 傷害，回復 ${lv > 1 ? '🎲' : '½🎲'}` }), val: (v) => v, kind: 'atk', drain: (v, lv) => (lv > 1 ? v : Math.floor(v / 2)) },
+  ballista: { n: { en: 'Ballista', zh: '弩砲' }, col: '#e0c090', req: () => true, reqT: 'any', uses: () => 9, charge: (lv) => (lv > 1 ? 12 : 15),
+    d: (lv) => ({ en: `Load dice; at 0 fire for ${lv > 1 ? 30 : 25}`, zh: `裝填骰子，歸零時發射 ${lv > 1 ? 30 : 25} 傷害` }), kind: 'ballista', shot: (lv) => (lv > 1 ? 30 : 25) },
+  mail: { n: { en: 'Spiked Mail', zh: '尖刺鎧甲' }, col: '#90a0b8', req: () => true, reqT: 'any',
+    d: (lv) => ({ en: `Block 🎲, thorns ${lv > 1 ? '🎲' : '½🎲'}`, zh: `格擋 🎲，反傷 ${lv > 1 ? '🎲' : '½🎲'}` }), val: (v) => v, kind: 'block', thorns: (v, lv) => (lv > 1 ? v : Math.ceil(v / 2)) },
+  coin: { n: { en: 'Lucky Coin', zh: '幸運幣' }, col: '#ffe060', req: (v, lv) => v <= (lv > 1 ? 2 : 1), reqT: (lv) => (lv > 1 ? '≤2' : '=1'),
+    d: () => ({ en: 'Turn it into a 6', zh: '變成 6' }), kind: 'six' },
+  mirror: { n: { en: 'Mirror', zh: '鏡子' }, col: '#e0f0ff', req: () => true, reqT: 'any',
+    d: () => ({ en: 'Copy the die', zh: '複製這顆骰子' }), kind: 'copy' },
+};
+const STARTER_EXTRA = ['dagger', 'wand', 'potion'];
+const MAX_CARDS = 6;
+const reqLabel = (c, lv) => { const r = typeof c.reqT === 'function' ? c.reqT(lv) : c.reqT; return r === 'any' ? tr('any') : r === 'even' ? tr('even') : r === 'odd' ? tr('odd') : r; };
+
+/* ---------- 敵人 ----------
+   intents：輪流執行。a 攻擊、b 格擋、m 多段攻擊、buff 加攻、drain 吸血、lock 鎖裝備、ice 凍骰、curse 少一顆骰、summon 召喚、breath 火焰吐息 */
+const ENEMIES = {
+  slime: { n: { en: 'Slime', zh: '史萊姆' }, hp: 14, it: [['a', 4], ['b', 4], ['a', 5]] },
+  bat: { n: { en: 'Bat', zh: '蝙蝠' }, hp: 9, it: [['drain', 3], ['a', 4]] },
+  skeleton: { n: { en: 'Skeleton', zh: '骷髏' }, hp: 18, it: [['a', 6], ['m', 3, 2], ['b', 5]] },
+  thief: { n: { en: 'Goblin Thief', zh: '哥布林盜賊' }, hp: 15, it: [['a', 5], ['lock'], ['a', 4]] },
+  cultist: { n: { en: 'Cultist', zh: '邪教徒' }, hp: 20, it: [['buff', 2], ['a', 5], ['a', 5]] },
+  wraith: { n: { en: 'Ice Wraith', zh: '冰魂' }, hp: 20, it: [['ice'], ['a', 6], ['a', 4]] },
+  mimic: { n: { en: 'Mimic', zh: '寶箱怪' }, hp: 34, elite: true, it: [['b', 10], ['a', 11], ['m', 4, 3]] },
+  knight: { n: { en: 'Dark Knight', zh: '黑騎士' }, hp: 40, elite: true, it: [['b', 8], ['a', 9], ['buff', 2]] },
+  slimeking: { n: { en: 'Slime King', zh: '史萊姆王' }, hp: 64, boss: true, it: [['a', 7], ['summon', 'slime'], ['b', 10], ['a', 10]] },
+  lich: { n: { en: 'Lich', zh: '巫妖' }, hp: 105, boss: true, it: [['curse'], ['a', 11], ['summon', 'skeleton'], ['m', 4, 3]] },
+  dragon: { n: { en: 'Dragon', zh: '火龍' }, hp: 200, boss: true, it: [['breath', 8, 4], ['b', 12], ['m', 6, 3], ['a', 16]] },
+};
+const FLOORS = [
+  { fights: [['slime'], ['bat', 'bat'], ['slime', 'bat'], ['skeleton']], elites: [['skeleton', 'slime']], boss: ['slimeking'] },
+  { fights: [['skeleton', 'bat'], ['thief', 'slime'], ['cultist'], ['wraith', 'bat'], ['thief', 'bat']], elites: [['mimic'], ['knight']], boss: ['lich'] },
+  { fights: [['wraith', 'skeleton'], ['cultist', 'thief'], ['skeleton', 'skeleton', 'bat'], ['wraith', 'cultist']], elites: [['mimic', 'bat'], ['knight', 'thief']], boss: ['dragon'] },
+];
+// 每層：戰鬥、戰鬥、休息點、精英、魔王
+const NODES = ['fight', 'fight', 'camp', 'elite', 'boss'];
+
+/* ---------- 畫面 ---------- */
+const SW = 168, SH = 105, GROUND = 88, HX = 32; // HX：主角位置
+const sc = document.getElementById('scene'), sx = sc.getContext('2d', { willReadFrequently: true });
+const ui = document.getElementById('ui'), ux = ui.getContext('2d');
+let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0, U = 1, CX = 0, CW = 0;
+function layout() {
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  ui.width = W * DPR; ui.height = H * DPR;
+  CW = Math.min(W, H * 0.62); CX = (W - CW) / 2; // 直式欄位；寬螢幕時置中
+  U = Math.max(0.75, Math.min(1.5, CW / 380));
+  S = CW / SW; OX = CX; OY = 50 * U;
+  sc.style.left = OX + 'px'; sc.style.top = OY + 'px'; sc.style.width = SW * S + 'px'; sc.style.height = SH * S + 'px';
+}
+addEventListener('resize', layout); layout();
+const toScreen = (x, y) => ({ x: OX + x * S, y: OY + y * S });
+
+/* ---------- 像素特效 ---------- */
+const { createFrame, clearFrame, createFx, composite, fx: FX } = window.PFX;
+const frame = createFrame(SW, SH), img = new ImageData(SW, SH);
+let effects = [];
+function spawnFx(name, o = {}, speed = 1) {
+  if (effects.length > 14) effects.shift().fx.stop();
+  const opts = { seed: (Math.random() * 1e6) | 0 };
+  for (const k in o) if (o[k] !== undefined) opts[k] = o[k];
+  const e = { fx: createFx(FX[name], opts), speed };
+  effects.push(e); return e;
+}
+const torches = [spawnFx('torch', { x: 16, y: 42, light: 0.7 }), spawnFx('torch', { x: 152, y: 42, light: 0.7, seed: 9 })];
+torches.forEach((t) => (t.keep = true));
+
+/* ---------- 存檔 ---------- */
+let save = { best: 0, wins: 0, runs: 0, seenHowto: false, daily: {}, sound: true, seenCards: [] };
+let got = {};
+MicroGame.ready().then((d) => {
+  if (d.save && typeof d.save === 'object') save = { ...save, ...d.save };
+  d.achievements.forEach((id) => (got[id] = 1));
+});
+const persist = () => MicroGame.save(save);
+const unlock = (id) => { if (!got[id]) { got[id] = 1; MicroGame.unlock(id); } };
+
+/* ---------- 音效 ---------- */
+let ac = null, master = null, noiseBuf = null;
+function audio() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.7; master.connect(ac.destination); } if (ac.state === 'suspended') ac.resume(); } catch {} return ac; }
+function tone(f, d, type = 'sine', v = 0.12, when = 0, slide = 0) {
+  if (!save.sound) return; const a = audio(); if (!a) return;
+  const t0 = a.currentTime + when, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t0 + d);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(g).connect(master); o.start(t0); o.stop(t0 + d + 0.05);
+}
+function noise(d, v = 0.2, type = 'highpass', f = 800, sweep = 0) {
+  if (!save.sound) return; const a = audio(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const c = noiseBuf.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; }
+  const t0 = a.currentTime, s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+  fl.type = type; fl.frequency.setValueAtTime(f, t0); if (sweep) fl.frequency.exponentialRampToValueAtTime(Math.max(40, f + sweep), t0 + d);
+  g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  s.buffer = noiseBuf; s.connect(fl).connect(g).connect(master); s.start(t0, Math.random() * 0.5); s.stop(t0 + d + 0.05);
+}
+const SFX = {
+  roll: () => { for (let i = 0; i < 5; i++) noise(0.04, 0.12, 'bandpass', 2500 + i * 300); [0, 0.05, 0.11].forEach((w) => tone(900 + Math.random() * 400, 0.03, 'square', 0.03, w)); },
+  pick: () => tone(700, 0.05, 'square', 0.05),
+  drop: () => tone(440, 0.06, 'triangle', 0.08),
+  bad: () => tone(160, 0.12, 'square', 0.06, 0, -40),
+  slash: () => { noise(0.18, 0.25, 'highpass', 3000, -2000); },
+  hit: () => { noise(0.08, 0.2, 'lowpass', 1200); tone(140, 0.12, 'sine', 0.2, 0, -60); },
+  block: () => { tone(220, 0.15, 'triangle', 0.12); noise(0.1, 0.1, 'bandpass', 3000); },
+  heal: () => [523, 659, 784].forEach((f, i) => tone(f, 0.2, 'sine', 0.08, i * 0.06)),
+  fire: () => noise(0.35, 0.2, 'lowpass', 2500, -2000),
+  ice: () => [1568, 2093].forEach((f, i) => tone(f, 0.3, 'sine', 0.05, i * 0.05)),
+  bump: () => tone(880, 0.08, 'triangle', 0.08, 0, 200),
+  die: () => tone(500, 0.15, 'square', 0.05, 0, -350),
+  hurt: () => { tone(110, 0.25, 'sawtooth', 0.12, 0, -40); noise(0.15, 0.15, 'lowpass', 600); },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.1, i * 0.08)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, 'triangle', 0.1, i * 0.18)),
+  ballista: () => { tone(90, 0.3, 'square', 0.15, 0, -40); noise(0.3, 0.3, 'lowpass', 800); },
+  enemy: () => tone(300, 0.08, 'square', 0.04, 0, -100),
+};
+
+/* ---------- 像素精靈 ---------- */
+const SPR = {
+  hero: { pal: { '#': '#14101c', h: '#c9d4e8', H: '#ffffff', s: '#f0c090', r: '#3a5a9a', R: '#5a80c8', b: '#6a4a2a', y: '#ffd060', k: '#2a2030' },
+    px: ['.....####.......', '....#hHHh#......', '...#hhhhhh#.....', '...#h####h#.....', '...#hs#ss#h#....', '....#ssss#......', '...##rrrr##..#..', '..#rRrrrrRr#.#H#', '.#srrRyyRrrs##H#', '.#s#rrrrrr#s#.H.', '.##.rrrrrr.##.H.', '...#rRrrRr#...#.', '...#bbbbbb#.....', '...#kk##kk#.....', '...#kk#.#kk#....', '..#bbb#.#bbb#...', '..####...####...'] },
+  slime: { pal: { '#': '#123a1c', g: '#3fbf4a', G: '#8af07a', w: '#ffffff', k: '#0a1a0c' },
+    px: ['................', '.....######.....', '...##gGGgggg#...', '..#gGGgggggggg#.', '.#gGggggggggggg#', '.#ggwwggggwwggg#', '.#ggwkggggwkggg#', '#gggggggggggggg#', '#gggggggggggggg#', '#ggggg####ggggg#', '.#gggggggggggg#.', '..############..'] },
+  bat: { pal: { '#': '#1a0a22', p: '#6a3a8a', P: '#9a6ac0', r: '#ff4a6a' },
+    px: ['#..........#', '##........##', '#p#.####.#p#', '#ppPpppPpPp#', '.#pprpprpp#.', '..#pppppp#..', '...#p##p#...', '....#..#....'] },
+  skeleton: { pal: { '#': '#1a1820', w: '#e8e4d8', W: '#ffffff', k: '#000', g: '#a8a498' },
+    px: ['....####....', '...#WwwW#...', '...#wkwk#...', '...#wwww#...', '....#ww#.#..', '..##wwww##w#', '.#w.#ww#.#w.', '.#.#wwww#.#.', '...#w##w#...', '....#ww#....', '...#w##w#...', '..#w#..#w#..', '..#w#..#w#..', '.##g#..#g##.'] },
+  thief: { pal: { '#': '#1a1408', g: '#6aa83a', G: '#9ad060', c: '#4a3a6a', C: '#6a5a8a', w: '#ffe070', k: '#000', s: '#c0c0c0' },
+    px: ['...#####....', '..#ccccc#...', '.#cCCcccc#..', '.#cgwggwc#..', '..#gkggk#...', '..#gggggg#..', '.#cccccccc#s', '#ccCccccCc#s', '#g#cccccc#s.', '...#cc#cc#..', '...#gg#gg#..', '..##g#.#g##.'] },
+  cultist: { pal: { '#': '#140a10', r: '#8a2030', R: '#b03040', k: '#000', y: '#ffd060', s: '#c09070' },
+    px: ['.....##.....', '....#rr#....', '...#rRRr#...', '..#rrrrrr#..', '..#rkyykr#..', '..#rrkkrr#..', '.#rrrrrrrr#.', '#rRrrrrrrRr#', '#s#rrRRrr#s#', '..#rrrrrr#..', '.#rrrrrrrr#.', '.#rRrrrrRr#.', '############'] },
+  wraith: { pal: { '#': '#0a1a2a', b: '#7ad0ff', B: '#d0f4ff', w: '#ffffff', k: '#0a1a3a' },
+    px: ['....####....', '...#bBBb#...', '..#bBbbbb#..', '..#bwkbwk#..', '..#bbbbbb#..', '.#bbbbbbbb#.', '#bBbbbbbbBb#', '#b#bbbbbb#b#', '..#bbbbbb#..', '..#bbbbbb#..', '...#b#b#b...', '....#.#.#...'] },
+  mimic: { pal: { '#': '#1a0e06', b: '#8a5a2a', B: '#b07a3a', y: '#ffd060', w: '#ffffff', r: '#c02040', k: '#000' },
+    px: ['..############..', '.#BBBBBBBBBBBB#.', '#bbbbbbyybbbbbb#', '#bbbbbbyybbbbbb#', '#w#w#w#w#w#w#w##', '#rrrrrrrrrrrrrr#', '#rkrrrrrrrrrrkr#', '#w#w#w#w#w#w#w##', '#bbbbbbbbbbbbbb#', '#bBbbbbyybbbbBb#', '#bbbbbbbbbbbbbb#', '################'] },
+  knight: { pal: { '#': '#08080c', m: '#3a3a4a', M: '#5a5a70', r: '#ff3030', d: '#202028', s: '#8a8aa0' },
+    px: ['.....####.......', '....#MMMM#......', '...#MmmmmM#.....', '...#m#rr#m#.....', '...#mmmmmm#...s.', '..##mmmmmm##..s.', '.#ddmmMMmmdd#.s.', '#ddddmmmmmmdd#s.', '#dMd#mmmm#dMd#s.', '#ddd#mmmm#ddd##.', '.##.#mmmm#.##...', '....#mm#mm#.....', '....#mm#mm#.....', '...##dd#dd##....', '...####.####....'] },
+  slimeking: { pal: { '#': '#123a1c', g: '#3fbf4a', G: '#8af07a', w: '#ffffff', k: '#0a1a0c', y: '#ffd060', Y: '#fff0a0' },
+    px: ['.........y..y..y.........', '.........yyyyyyy.........', '.........yYyYyYy.........', '.......##########........', '.....##gGGgggggggg##.....', '....#gGGggggggggggggg#...', '...#gGgggggggggggggggg#..', '..#ggggwwwggggggwwwgggg#.', '..#ggggwwkggggggwwkgggg#.', '.#ggggggggggggggggggggg#.', '.#gggggggggggggggggggggg#', '#gggggggg########ggggggg#', '#ggggggggggggggggggggggg#', '#ggGgggggggggggggggggGgg#', '.#ggggggggggggggggggggg#.', '..######################.'] },
+  lich: { pal: { '#': '#0a0614', p: '#3a1a5a', P: '#5a3a8a', w: '#e8e4d8', g: '#5fe3b0', y: '#ffd060', k: '#000' },
+    px: ['.......y.y.y........', '.......yyyyy........', '......#wwwww#.......', '.....#wwwwwww#......', '.....#wgkwgkw#......', '.....#wwwwwww#......', '......#w#w#w#.......', '....##ppppppp##.....', '...#ppPpppppPpp#..g.', '..#pppPpppppPppp#.#.', '.#ww#ppppppppp#ww##.', '.##.#pppPPPppp#..#..', '....#ppppppppp#..#..', '...#ppppppppppp#.#..', '...#pPpppppppPp#.#..', '..#ppppppppppppp#...', '..###############...'] },
+  dragon: { pal: { '#': '#140404', r: '#a02020', R: '#d04030', o: '#ff8040', y: '#ffd060', w: '#ffffff', k: '#000' },
+    px: ['..............##.....#.......', '.............#rr#...#r#......', '...##.......#rRrr###rr#......', '..#rr#.....#rrrrrrrrrr##.....', '.#rRRr#...#rRrrrrwkrrrrr#....', '.#rrrrr#.#rrrrrrrrrrrrooy#...', '..#rrrrr#rrrrrr#rrrrr####....', '...#rrrrrrRrr##.#rrr#........', '....#rrrrrrrrr#..###.........', '...#rRrrrrrrrrr#.............', '..#rrroooooorrrr#............', '..#rroooooooorrr#............', '.#rrroooooooorrrr#...........', '.#rrrroooooorrrrr#...........', '.#rRrrrrrrrrrrrRr#...........', '..#rr#rrrrrr#rrr#............', '..#rr#.####.#rr#.............', '.##rr#......#rr##............', '.#####......#####............'] },
+};
+function bake(name, tint) {
+  const sp = SPR[name], h = sp.px.length, w = Math.max(...sp.px.map((r) => r.length));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  sp.px.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = tint ? (ch === '#' ? tint[0] : tint[1]) : sp.pal[ch] || '#f0f'; g.fillRect(x, y, 1, 1); }));
+  return c;
+}
+const SPRC = {}; for (const n in SPR) SPRC[n] = { n: bake(n), white: bake(n, ['#fff', '#fff']), ice: bake(n, ['#2a6a9a', '#bdf0ff']) };
+
+/* ---------- 背景 ---------- */
+const bg = document.createElement('canvas'); bg.width = SW; bg.height = SH;
+(function paint() {
+  const g = bg.getContext('2d');
+  for (let y = 0; y < GROUND; y++) for (let x = 0; x < SW; x++) {
+    const row = Math.floor(y / 8), off = row % 2 ? 8 : 0, mortar = y % 8 === 0 || (x + off) % 16 === 0;
+    const shade = ((x * 13 + y * 7) % 17) < 2;
+    g.fillStyle = mortar ? '#120e1a' : shade ? '#2c2438' : '#241d30';
+    g.fillRect(x, y, 1, 1);
+  }
+  // 暗角
+  for (let y = 0; y < GROUND; y++) for (let x = 0; x < SW; x++) { const d = Math.hypot((x - SW / 2) / SW, (y - 46) / SH); if (d > 0.42 && ((x + y) % 2 === 0 || d > 0.55)) { g.fillStyle = '#0d0b14'; g.fillRect(x, y, 1, 1); } }
+  // 地板
+  for (let y = GROUND; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const t = y - GROUND; g.fillStyle = t === 0 ? '#5a4a6a' : t < 3 ? '#3a3048' : ((x >> 3) + (y >> 2)) % 2 ? '#2a2236' : '#241d30';
+    g.fillRect(x, y, 1, 1);
+  }
+  // 火把架
+  for (const tx of [16, 152]) { g.fillStyle = '#4a3a2a'; g.fillRect(tx - 2, 42, 4, 8); g.fillStyle = '#2a2018'; g.fillRect(tx - 3, 49, 6, 2); }
+})();
+
+/* ---------- 遊戲狀態 ---------- */
+let state = 'title';   // title | howto | fight | reward | camp | pickcard | over | pause
+let run = null, foes = [], dice = [], time = 0, shake = 0, toast = null, banner = null, floaters = [];
+let busy = 0;          // 動畫中暫停輸入
+let drag = null;       // 拖曳中的骰子
+let selDie = -1;       // 點選中的骰子
+let targetIdx = 0;
+let buttons = [], cardRects = [], dieRects = [];
+let queue = [];        // 敵人回合的動作佇列
+let rewards = [], pickMode = null;
+
+function newRun(daily) {
+  rng = daily ? mulberry32(seedOf('dice-delve-' + todayKey())) : mulberry32((Math.random() * 2 ** 32) >>> 0);
+  run = {
+    daily: !!daily, hp: 40, max: 40, dice: 3, block: 0, thorns: 0, burn: 0, floor: 0, node: 0,
+    cards: [{ id: 'sword', lv: 1 }, { id: 'shield', lv: 1 }, { id: pick(STARTER_EXTRA), lv: 1 }],
+    kills: 0, score: 0, turn: 0, curse: 0, iceDie: 0, tookDamage: false, maxHit: 0,
+  };
+  save.runs++; persist();
+  nextNode();
+}
+function nextNode() {
+  if (run.node >= NODES.length) { run.floor++; run.node = 0; }
+  if (run.floor >= FLOORS.length) return endRun(true);
+  const kind = NODES[run.node]; run.node++;
+  if (kind === 'camp') { state = 'camp'; return; }
+  const F = FLOORS[run.floor];
+  const group = kind === 'boss' ? F.boss : kind === 'elite' ? pick(F.elites) : pick(F.fights);
+  startFight(group, kind);
+}
+function makeFoe(id, i) {
+  const d = ENEMIES[id], f = run.floor;
+  const hp = Math.round(d.hp * (d.boss ? 1 : 1 + 0.3 * f)); // 魔王的血量已經依樓層設計好，不再加乘
+  return { id, d, hp, max: hp, h: SPRC[id].n.height, w: SPRC[id].n.width, block: 0, burn: 0, frozen: 0, stun: 0, atkBonus: 0, step: d.boss ? 0 : rint(d.it.length), x: 0, flash: 0, lunge: 0, dead: false, fade: 1 };
+}
+function placeFoes() {
+  const alive = foes.filter((f) => !f.dead);
+  const n = alive.length;
+  // 敵人平均排在畫面右半邊（x 96–148）
+  alive.forEach((f, i) => { f.tx = n === 1 ? 124 : 96 + (i * 52) / (n - 1); if (f.x === 0) f.x = f.tx + 40; });
+}
+function startFight(group, kind) {
+  foes = group.map(makeFoe); placeFoes();
+  run.kind = kind; run.turn = 0; run.block = 0; run.thorns = 0; run.burn = 0; run.curse = 0; run.iceDie = 0;
+  run.cards.forEach((c) => { c.fightUses = 0; c.load = 0; });
+  targetIdx = 0; queue = [];
+  state = 'fight';
+  spawnFx('portal', { x: 128, y: GROUND, light: 0.6 }, 2);
+  if (kind === 'boss') showBanner(L(foes[0].d.n), tr('boss'), '#ff5d6a');
+  else showBanner(tr('floor', { f: run.floor + 1, n: run.node }), '', '#ffd060');
+  if (run.floor === 0 && run.node === 1) setTimeout(() => showToast(tr('intentHint'), 4), 2600);
+  startPlayerTurn();
+}
+function intentOf(f) { return f.d.it[f.step % f.d.it.length]; }
+
+function startPlayerTurn() {
+  run.turn++;
+  run.block = 0; run.thorns = 0;
+  const n = Math.max(1, run.dice - (run.curse ? 1 : 0));
+  if (run.curse) { showToast(tr('cursed'), 2); run.curse = 0; }
+  dice = [];
+  for (let i = 0; i < n; i++) dice.push({ v: 1 + rint(6), born: time + i * 0.06, spin: 0.35 });
+  if (run.iceDie) { dice[0].v = 1; dice[0].ice = true; run.iceDie = 0; showToast(tr('frozenDie'), 2); }
+  run.cards.forEach((c) => { c.turnUses = 0; c.locked = c.lockNext; c.lockNext = false; });
+  selDie = -1;
+  SFX.roll();
+}
+function aliveFoes() { return foes.filter((f) => !f.dead); }
+function currentTarget() { const a = aliveFoes(); if (!a.length) return null; if (targetIdx >= a.length) targetIdx = 0; return a[targetIdx]; }
+
+/* ---------- 使用裝備 ---------- */
+function canUse(ci, di) {
+  const c = run.cards[ci], def = CARDS[c.id], d = dice[di];
+  if (!d || c.locked) return false;
+  const maxUses = def.uses ? def.uses(c.lv) : 1;
+  if (c.turnUses >= maxUses) return false;
+  if (def.perFight && c.fightUses >= def.perFight(c.lv)) return false;
+  return def.req(d.v, c.lv);
+}
+function useCard(ci, di) {
+  if (!canUse(ci, di)) { SFX.bad(); return false; }
+  const c = run.cards[ci], def = CARDS[c.id], v = dice[di].v, lv = c.lv;
+  c.turnUses++; c.fightUses++;
+  const tgt = currentTarget();
+  const consume = () => dice.splice(di, 1);
+  const heroX = HX;
+  switch (def.kind) {
+    case 'atk': {
+      consume();
+      if (!tgt) break;
+      const dmg = def.val(v, lv);
+      if (c.id === 'wand') { spawnFx('fireball', { x: heroX + 10, y: GROUND - 14, light: 0.7 }, 1).ttl = 0.25; SFX.fire(); }
+      else if (c.id === 'frost') SFX.ice(); else SFX.slash();
+      const fxName = def.fx || (c.id === 'wand' ? 'hitSpark' : c.id === 'frost' ? 'snowBurst' : 'swordSlash');
+      spawnFx(fxName, { x: tgt.x - (def.fx ? 22 : 0), y: GROUND - (def.fx ? 0 : 12)}, def.fx === 'hammerSmash' ? 2 : 1.3);
+      later(def.fx === 'hammerSmash' ? 0.25 : 0.12, () => {
+        damageFoe(tgt, dmg);
+        if (def.burn) tgt.burn += def.burn(lv);
+        if (def.freeze && def.freeze(v, lv)) { tgt.frozen = 1; float(tgt.x, GROUND - 40, '❄', '#bdf0ff', 1.3); }
+        if (def.stun && def.stun(lv)) tgt.stun = 1;
+        if (def.drain) heal(def.drain(v, lv));
+      });
+      break;
+    }
+    case 'aoe': {
+      consume(); SFX.slash();
+      for (const f of aliveFoes()) { spawnFx('doubleSlash', { x: f.x - 22, y: GROUND }, 1.3); later(0.12, () => damageFoe(f, def.val(v, lv))); }
+      break;
+    }
+    case 'block': {
+      consume();
+      run.block += def.val(v, lv);
+      if (def.thorns) run.thorns += def.thorns(v, lv);
+      spawnFx('shieldBlock', { x: heroX - 4, y: GROUND, palette: c.id === 'mail' ? ['#1a1a2a', '#4a4a6a', '#8a8aa8', '#c8c8e0', '#ffffff'] : undefined }, 1.5);
+      SFX.block(); float(heroX, GROUND - 34, `+${def.val(v, lv)}◆`, '#9ab8ff', 1);
+      break;
+    }
+    case 'heal': consume(); heal(def.val(v, lv)); break;
+    case 'bump': dice[di].v = Math.min(6, v + def.amt(lv)); dice[di].spin = 0.25; SFX.bump(); break;
+    case 'reroll': dice[di].v = 1 + rint(6); dice[di].spin = 0.35; dice[di].ice = false; SFX.roll(); break;
+    case 'six': dice[di].v = 6; dice[di].spin = 0.3; dice[di].ice = false; SFX.bump(); spawnFx('collect', { x: HX + 20, y: GROUND - 10 }, 1.5); break;
+    case 'split': { consume(); const a = Math.floor(v / 2), b = Math.ceil(v / 2); dice.splice(di, 0, { v: a, born: time, spin: 0.25 }, { v: b, born: time + 0.05, spin: 0.25 }); SFX.bump(); break; }
+    case 'copy': dice.splice(di + 1, 0, { v, born: time, spin: 0.25 }); SFX.bump(); break;
+    case 'ballista': {
+      consume();
+      const need = def.charge(lv);
+      c.load += v;
+      SFX.drop();
+      if (c.load >= need) {
+        c.load = 0;
+        if (tgt) { spawnFx('thrust', { x: heroX + 8, y: GROUND }, 1.3); later(0.15, () => { damageFoe(tgt, def.shot(lv)); spawnFx('pow', { x: tgt.x, y: GROUND - 18 }, 1.4); SFX.ballista(); shake = 0.3; }); }
+      }
+      break;
+    }
+  }
+  if (!save.seenCards.includes(c.id)) { save.seenCards.push(c.id); persist(); }
+  return true;
+}
+function damageFoe(f, dmg) {
+  if (f.dead) return;
+  const blocked = Math.min(f.block, dmg); f.block -= blocked;
+  const real = dmg - blocked;
+  f.hp -= real; f.flash = 0.12;
+  run.maxHit = Math.max(run.maxHit, dmg);
+  if (dmg >= 20) unlock('bighit');
+  float(f.x, GROUND - f.h - 6, blocked && !real ? `◆${blocked}` : String(real), real ? '#ffffff' : '#9ab8ff', real >= 15 ? 1.5 : 1.1);
+  if (real) SFX.hit();
+  if (real >= 15) { spawnFx('critHit', { x: f.x, y: GROUND - 10 }, 1.6); shake = 0.25; }
+  if (f.hp <= 0) killFoe(f);
+}
+function killFoe(f) {
+  f.dead = true; run.kills++;
+  spawnFx('poof', { x: f.x, y: GROUND }, 1.6); SFX.die();
+  run.score += f.d.boss ? 500 : f.d.elite ? 150 : 50;
+  if (f.d.boss) { spawnFx('confetti', { x: 84, y: GROUND }, 1.2); shake = 0.5; }
+  const a = aliveFoes(); if (targetIdx >= a.length) targetIdx = 0;
+  if (!a.length) later(0.9, winFight);
+}
+function heal(n) {
+  const h = Math.min(n, run.max - run.hp); run.hp += h;
+  spawnFx('heal', { x: HX, y: GROUND }, 1.6); SFX.heal();
+  float(HX, GROUND - 34, `+${h}`, '#5fe3b0', 1.1);
+}
+function hurtHero(n, attacker) {
+  const blocked = Math.min(run.block, n); run.block -= blocked;
+  const real = n - blocked;
+  if (blocked) { spawnFx('shieldBlock', { x: HX - 4, y: GROUND }, 1.8); SFX.block(); }
+  if (real > 0) { run.hp -= real; run.tookDamage = true; spawnFx('bluntHit', { x: HX, y: GROUND - 14 }, 1.8); SFX.hurt(); shake = 0.25; heroFlash = 0.15; }
+  float(HX, GROUND - 36, real ? `-${real}` : `◆${blocked}`, real ? '#ff6a6a' : '#9ab8ff', 1.2);
+  if (attacker && run.thorns > 0 && !attacker.dead) later(0.15, () => { spawnFx('hitSpark', { x: attacker.x, y: GROUND - 10, flip: true }, 2); damageFoe(attacker, run.thorns); });
+  if (run.hp <= 0) { run.hp = 0; later(0.6, () => endRun(false)); }
+}
+let heroFlash = 0, heroLunge = 0;
+let timers = [];
+function later(t, fn) { timers.push({ t, fn }); busy = Math.max(busy, t + 0.05); }
+
+/* ---------- 敵人回合 ---------- */
+function endTurn() {
+  if (busy > 0 || state !== 'fight') return;
+  dice = []; selDie = -1;
+  showToast(tr('enemyTurn'), 0.8);
+  queue = [];
+  for (const f of aliveFoes()) queue.push(f);
+  busy = 0.6;
+  nextEnemyAction();
+}
+function nextEnemyAction() {
+  if (state !== 'fight' || run.hp <= 0) return;
+  const f = queue.shift();
+  if (!f) { if (aliveFoes().length) later(0.4, () => startPlayerTurn()); return; }
+  if (f.dead) return nextEnemyAction();
+  f.block = 0;
+  // 燃燒
+  if (f.burn > 0) { damageFoe(f, f.burn); f.burn--; float(f.x, GROUND - f.h - 16, '🔥', '#ff8a5a', 1); if (f.dead) return later(0.4, nextEnemyAction); }
+  if (f.frozen || f.stun) { float(f.x, GROUND - f.h - 6, f.frozen ? '❄' : '✦', '#bdf0ff', 1.2); f.frozen = 0; f.stun = 0; return later(0.5, nextEnemyAction); }
+  const it = intentOf(f), atk = (v) => v + f.atkBonus + (run.floor >= 2 && !f.d.boss ? 1 : 0);
+  f.lunge = 0.25; SFX.enemy();
+  switch (it[0]) {
+    case 'a': later(0.2, () => { spawnFx('clawSwipe', { x: HX + 18, y: GROUND, flip: true }, 1.4); hurtHero(atk(it[1]), f); }); break;
+    case 'm': for (let k = 0; k < it[2]; k++) later(0.2 + k * 0.22, () => { if (!f.dead && run.hp > 0) { spawnFx('hitSpark', { x: HX + 8, y: GROUND - 14, flip: true }, 2); hurtHero(atk(it[1]), f); } }); break;
+    case 'b': f.block += it[1] + run.floor * 2; spawnFx('shieldBlock', { x: f.x + 6, y: GROUND, flip: true }, 1.6); SFX.block(); break;
+    case 'buff': f.atkBonus += it[1]; spawnFx('levelUp', { x: f.x, y: GROUND, palette: ['#2a0a10', '#7a1a2a', '#c03040', '#ff6a6a', '#ffd0d0'] }, 1.6); break;
+    case 'drain': later(0.2, () => { const before = run.hp; hurtHero(atk(it[1]), f); const dealt = before - run.hp; if (dealt > 0) { f.hp = Math.min(f.max, f.hp + dealt); spawnFx('lifeSteal', { x: HX - 10, y: GROUND }, 1.6); } }); break;
+    case 'lock': { const free = run.cards.filter((c) => !c.lockNext); if (free.length) { pick(free).lockNext = true; showToast(tr('gearLocked'), 2); } spawnFx('zapHit', { x: HX, y: GROUND - 14, flip: true }, 1.5); break; }
+    case 'ice': run.iceDie = 1; spawnFx('snowBurst', { x: HX, y: GROUND }, 1.6); SFX.ice(); break;
+    case 'curse': run.curse = 1; spawnFx('curse', { x: HX, y: GROUND }, 1.8); break;
+    case 'summon': if (aliveFoes().length < 3) { const nf = makeFoe(it[1]); foes.push(nf); placeFoes(); spawnFx('portal', { x: nf.tx, y: GROUND }, 2); } break;
+    case 'breath': later(0.2, () => { spawnFx('fireball', { x: f.x - 20, y: GROUND - 16, flip: true, light: 0.8 }, 1).ttl = 0.4; hurtHero(atk(it[1]), f); run.burn += it[2]; SFX.fire(); }); break;
+  }
+  f.step++;
+  later(0.75, () => {
+    // 玩家身上的燃燒在敵人全部行動完後結算
+    if (!queue.length && run.burn > 0 && run.hp > 0) { hurtHero(run.burn, null); run.burn--; }
+    nextEnemyAction();
+  });
+}
+
+/* ---------- 戰鬥結束、獎勵、休息 ---------- */
+function winFight() {
+  if (state !== 'fight') return;
+  SFX.win();
+  run.score += 100 + (run.kind === 'boss' ? 1000 : 0);
+  if (run.kind === 'boss') {
+    if (run.floor < 2) unlock(['boss1', 'boss2'][run.floor]);
+    if (run.floor === FLOORS.length - 1) return later(0.4, () => endRun(true));
+  }
+  MicroGame.score(run.score);
+  offerRewards();
+}
+function offerRewards() {
+  const owned = run.cards.map((c) => c.id);
+  const pool = Object.keys(CARDS).filter((id) => !owned.includes(id));
+  const upg = run.cards.filter((c) => c.lv < 2);
+  const opts = [];
+  if (run.kind === 'boss' && run.floor === 0) opts.push({ k: 'die' });
+  shuffle(pool);
+  opts.push({ k: 'card', id: pool[0] });
+  if (pool[1]) opts.push({ k: 'card', id: pool[1] });
+  if (upg.length) opts.push({ k: 'up', i: run.cards.indexOf(pick(upg)) });
+  opts.push({ k: 'hp' });
+  rewards = opts.slice(0, 3);
+  if (run.kind === 'boss' && run.floor === 1) rewards = [{ k: 'hp' }, ...(upg.length ? [{ k: 'up', i: run.cards.indexOf(upg[0]) }] : []), { k: 'card', id: pool[0] }].slice(0, 3);
+  state = 'reward';
+}
+function takeReward(r) {
+  SFX.win();
+  if (r.k === 'hp') { run.max += 6; run.hp = Math.min(run.max, run.hp + 6); }
+  if (r.k === 'die') run.dice++;
+  if (r.k === 'up') { run.cards[r.i].lv = 2; spawnFx('levelUp', { x: HX, y: GROUND }, 1.4); if (run.cards.every((c) => c.lv === 2) && run.cards.length >= 4) unlock('forged'); }
+  if (r.k === 'card') {
+    if (run.cards.length < MAX_CARDS) run.cards.push({ id: r.id, lv: 1 });
+    else { pickMode = { kind: 'replace', id: r.id }; state = 'pickcard'; return; }
+    if (run.cards.length >= MAX_CARDS) unlock('fullpack');
+  }
+  nextNode();
+}
+function campChoice(kind) {
+  SFX.heal();
+  if (kind === 'rest') { heal(Math.ceil(run.max * 0.4)); nextNode(); }
+  else { pickMode = { kind: 'upgrade' }; state = 'pickcard'; }
+}
+function pickCard(i) {
+  const c = run.cards[i];
+  if (pickMode.kind === 'upgrade') { if (c.lv >= 2) { SFX.bad(); return; } c.lv = 2; spawnFx('levelUp', { x: HX, y: GROUND }, 1.4); }
+  else run.cards[i] = { id: pickMode.id, lv: 1 };
+  pickMode = null; SFX.win(); nextNode();
+}
+function endRun(win) {
+  state = 'over'; run.win = win;
+  if (win) { run.score += 3000 + run.hp * 20; save.wins++; unlock('escape'); if (!run.tookDamage) unlock('untouched'); spawnFx('confetti', { x: 84, y: GROUND }, 1); SFX.win(); }
+  else SFX.lose();
+  MicroGame.score(run.score);
+  save.best = Math.max(save.best, run.score);
+  if (run.daily) { const k = todayKey(); save.daily = { [k]: Math.max(save.daily?.[k] || 0, run.score) }; if (win) unlock('dailywin'); }
+  persist();
+}
+
+/* ---------- 浮動文字、橫幅 ---------- */
+function float(x, y, text, col, size = 1) { floaters.push({ x, y, text, col, size, t: 1 }); }
+function showToast(text, sec = 2) { toast = { text, until: time + sec }; }
+function showBanner(title, sub, col) { banner = { title, sub, col, t: 1.8 }; }
+
+/* ---------- 繪製場景 ---------- */
+function drawScene() {
+  sx.setTransform(1, 0, 0, 1, 0, 0);
+  const sh = shake > 0 ? Math.round((Math.random() - 0.5) * 6 * shake) : 0;
+  sx.drawImage(bg, sh, 0);
+  if (state !== 'title' && state !== 'howto' && run) {
+    // 主角
+    const hero = heroFlash > 0 ? SPRC.hero.white : SPRC.hero.n;
+    const hx = HX - 8 + Math.round(heroLunge * 10) + sh, hy = GROUND - hero.height + Math.round(Math.sin(time * 2.2) * 0.6);
+    sx.drawImage(hero, hx, hy);
+    if (run.block > 0) { sx.fillStyle = '#7fb0ff'; for (let y = hy - 2; y < GROUND; y += 2) sx.fillRect(hx + 17, y, 1, 1); }
+    // 敵人
+    for (const f of foes) {
+      if (f.dead && f.fade <= 0) continue;
+      const spr = SPRC[f.id], base = f.frozen ? spr.ice : f.flash > 0 ? spr.white : spr.n;
+      f.h = base.height; f.w = base.width;
+      const fly = f.id === 'bat' ? 26 + Math.sin(time * 4 + f.x) * 3 : 0;
+      const x = Math.round(f.x - base.width / 2 - f.lunge * 30) + sh, y = Math.round(GROUND - base.height - fly + (f.id === 'slime' || f.id === 'slimeking' ? Math.abs(Math.sin(time * 3 + f.x)) * -1 : 0));
+      sx.globalAlpha = f.dead ? Math.max(0, f.fade) : 1;
+      sx.drawImage(base, x, y);
+      sx.globalAlpha = 1;
+      f.sy = y;
+      if (f.burn > 0 && !f.dead) for (let i = 0; i < 3; i++) { sx.fillStyle = i % 2 ? '#ffd04a' : '#ff6a3d'; sx.fillRect(x + 2 + ((i * 5 + Math.floor(time * 12)) % Math.max(3, base.width - 3)), y + 2 + ((i * 7 + Math.floor(time * 9)) % Math.max(3, base.height - 4)), 1, 2); }
+    }
+  }
+  sx.setTransform(1, 0, 0, 1, 0, 0);
+  const data = sx.getImageData(0, 0, SW, SH);
+  clearFrame(frame);
+  for (const e of effects) e.fx.draw(frame);
+  composite(frame, img.data, new Uint32Array(data.data.buffer));
+  sx.putImageData(img, 0, 0);
+}
+
+/* ---------- 介面工具 ---------- */
+const FONT = (px, w = 800) => `${w} ${px}px ui-rounded, "Nunito", system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif`;
+function box(x, y, w, h, fill, edge, lw = 2, cut = 6) {
+  const c = Math.min(cut * U, w / 4, h / 4);
+  ux.beginPath(); ux.moveTo(x + c, y); ux.lineTo(x + w - c, y); ux.lineTo(x + w, y + c); ux.lineTo(x + w, y + h - c); ux.lineTo(x + w - c, y + h); ux.lineTo(x + c, y + h); ux.lineTo(x, y + h - c); ux.lineTo(x, y + c); ux.closePath();
+  if (fill) { ux.fillStyle = fill; ux.fill(); } if (edge) { ux.strokeStyle = edge; ux.lineWidth = lw; ux.stroke(); }
+}
+function btn(x, y, w, h, label, onTap, style = 'normal', enabled = true) {
+  buttons.push({ x, y, w, h, onTap, enabled });
+  box(x, y, w, h, !enabled ? '#1a1724' : style === 'gold' ? '#ffd060' : style === 'dark' ? '#14111e' : '#2a2440', style === 'gold' ? '#b08a20' : '#4a4068');
+  ux.fillStyle = style === 'gold' ? '#2a1a00' : enabled ? '#fff' : '#5a5470';
+  ux.font = FONT(Math.min(17 * U, h * 0.42)); ux.textAlign = 'center'; ux.textBaseline = 'middle';
+  ux.fillText(label, x + w / 2, y + h / 2 + 1, w - 10); ux.textBaseline = 'alphabetic';
+}
+function text(t, x, y, size, col, align = 'left', weight = 800, maxW) { ux.font = FONT(size, weight); ux.fillStyle = col; ux.textAlign = align; ux.fillText(t, x, y, maxW); }
+function wrap(t, x, y, maxW, lh) {
+  const cjk = /[一-鿿]/.test(t), words = cjk ? [...t] : t.split(' '), sep = cjk ? '' : ' ';
+  let line = '', n = 0;
+  for (const w of words) { const test = line ? line + sep + w : w; if (ux.measureText(test).width > maxW && line) { ux.fillText(line, x, y + n * lh); n++; line = w; } else line = test; }
+  if (line) { ux.fillText(line, x, y + n * lh); n++; }
+  return n;
+}
+// 骰子（像素風點數）
+const PIPS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
+function drawDie(x, y, s, v, opts = {}) {
+  const face = opts.ice ? '#cdefff' : opts.ghost ? '#ffffff' : '#f4f0e6';
+  box(x, y + s * 0.08, s, s, '#8a8070', null, 0, 5);
+  box(x, y, s, s, face, opts.sel ? '#ffd060' : '#2a2030', opts.sel ? 3 : 2, 5);
+  const p = s * 0.2, cell = (s - p * 2) / 3, r = Math.max(2, s * 0.075);
+  ux.fillStyle = v === 1 ? '#d02a3a' : '#2a2030';
+  for (const [cx, cy] of PIPS[v] || []) { const px = x + p + cell * cx + cell / 2, py = y + p + cell * cy + cell / 2; ux.fillRect(Math.round(px - r), Math.round(py - r), Math.round(r * 2), Math.round(r * 2)); }
+  if (opts.ice) { ux.strokeStyle = '#7ad0ff'; ux.lineWidth = 1.5; ux.strokeRect(x + 3, y + 3, s - 6, s - 6); }
+}
+// 像素小圖示（意圖與狀態用，不依賴字型）
+const ICON = {
+  sword: ['......#', '.....#.', '#...#..', '.#.#...', '..#....', '.#.#...', '#......'],
+  shield: ['#######', '#.....#', '#.....#', '#.....#', '.#...#.', '..#.#..', '...#...'],
+  up: ['...#...', '..###..', '.#####.', '#######', '..###..', '..###..', '..###..'],
+  heart: ['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'],
+  lock: ['..###..', '.#...#.', '.#...#.', '#######', '###.###', '###.###', '#######'],
+  snow: ['...#...', '#..#..#', '.#.#.#.', '..###..', '.#.#.#.', '#..#..#', '...#...'],
+  skull: ['.#####.', '#######', '#..#..#', '#######', '.##.##.', '.#####.', '.#.#.#.'],
+  plus: ['...#...', '...#...', '...#...', '#######', '...#...', '...#...', '...#...'],
+  flame: ['...#...', '..##...', '..###..', '.####..', '.#####.', '#######', '.#####.'],
+  star: ['...#...', '...#...', '.#####.', '..###..', '..#.#..', '.#...#.', '.......'],
+};
+function drawIcon(k, x, y, size, col) {
+  const g = ICON[k], px = size / 7; ux.fillStyle = col;
+  g.forEach((row, j) => [...row].forEach((ch, i) => ch === '#' && ux.fillRect(Math.round(x + i * px), Math.round(y + j * px), Math.ceil(px), Math.ceil(px))));
+}
+// 意圖圖示
+function intentLabel(f) {
+  const it = intentOf(f), atk = (v) => v + f.atkBonus + (run.floor >= 2 && !f.d.boss ? 1 : 0);
+  switch (it[0]) {
+    case 'a': return { icon: 'sword', t: String(atk(it[1])), col: '#ff6a6a' };
+    case 'm': return { icon: 'sword', t: `${atk(it[1])}×${it[2]}`, col: '#ff6a6a' };
+    case 'b': return { icon: 'shield', t: String(it[1] + run.floor * 2), col: '#9ab8ff' };
+    case 'buff': return { icon: 'up', t: `+${it[1]}`, col: '#ffb060' };
+    case 'drain': return { icon: 'heart', t: String(atk(it[1])), col: '#ff5a8a' };
+    case 'lock': return { icon: 'lock', t: '', col: '#ffd060' };
+    case 'ice': return { icon: 'snow', t: '', col: '#9ae8ff' };
+    case 'curse': return { icon: 'skull', t: '', col: '#c49aff' };
+    case 'summon': return { icon: 'plus', t: '', col: '#5fe3b0' };
+    case 'breath': return { icon: 'flame', t: `${atk(it[1])}`, col: '#ff8a40' };
+  }
+  return { icon: 'plus', t: '?', col: '#fff' };
+}
+
+/* ---------- 戰鬥介面 ---------- */
+function bar(x, y, w, h, v, max, col, label) {
+  box(x, y, w, h, '#1a0a14', '#4a2a3a', 1.5, 3);
+  ux.fillStyle = col; ux.fillRect(x + 2, y + 2, Math.max(0, (w - 4) * v / max), h - 4);
+  if (label) { ux.font = FONT(h * 0.7, 800); ux.fillStyle = '#fff'; ux.textAlign = 'center'; ux.textBaseline = 'middle'; ux.fillText(label, x + w / 2, y + h / 2 + 1); ux.textBaseline = 'alphabetic'; }
+}
+function drawFightUI() {
+  const pad = 10 * U;
+  // 頂部：樓層、暫停（右上留給網站的離開鈕）
+  btn(CX + pad, 8 * U, 38 * U, 34 * U, 'II', () => (state = 'pause'), 'dark');
+  text(run.kind === 'boss' ? `${tr('floor', { f: run.floor + 1, n: run.node })}  ·  ${tr('boss')}` : tr('floor', { f: run.floor + 1, n: run.node }), CX + pad + 46 * U, 24 * U, 14 * U, '#ffd060');
+  text(tr('score', { n: run.score }) + (run.daily ? `   ${tr('dailyCode', { d: todayKey() })}` : ''), CX + pad + 46 * U, 40 * U, 11 * U, '#9a90b8', 'left', 700);
+  // 敵人資訊：血條、格擋、意圖
+  const a = aliveFoes();
+  for (const f of foes) {
+    if (f.dead) continue;
+    const p = toScreen(f.x, GROUND), bw = Math.max(46 * U, (f.w || 16) * S * 0.9);
+    const by = p.y + 6 * U;
+    bar(p.x - bw / 2, by, bw, 12 * U, f.hp, f.max, '#ff5a6a', `${Math.max(0, f.hp)}`);
+    if (f.block > 0) { box(p.x - bw / 2 - 20 * U, by - 2 * U, 22 * U, 16 * U, '#2a3a6a', '#9ab8ff', 1.5, 3); text(String(f.block), p.x - bw / 2 - 9 * U, by + 10 * U, 10 * U, '#fff', 'center'); }
+    let sy = by + 26 * U; ux.font = FONT(10 * U, 700); ux.textAlign = 'center';
+    const st = []; if (f.burn) st.push(['flame', f.burn, '#ff8a5a']); if (f.frozen) st.push(['snow', '', '#9ae8ff']); if (f.stun) st.push(['star', '', '#ffd060']); if (f.atkBonus) st.push(['up', f.atkBonus, '#ffb060']);
+    st.forEach(([ic, n, c], i) => { const sx2 = p.x + (i - (st.length - 1) / 2) * 26 * U; drawIcon(ic, sx2 - 9 * U, sy - 9 * U, 10 * U, c); if (n !== '') text(String(n), sx2 + 3 * U, sy, 10 * U, c, 'left', 900); });
+    // 意圖（在頭上）
+    if (state === 'fight' && !f.frozen && !f.stun) {
+      const il = intentLabel(f), top = toScreen(f.x, (f.sy ?? GROUND - 20) - 4).y;
+      ux.font = FONT(12 * U, 900); const tw2 = il.t ? ux.measureText(il.t).width + 4 * U : 0;
+      const w2 = 24 * U + tw2, bx2 = p.x - w2 / 2;
+      box(bx2, top - 22 * U, w2, 20 * U, '#14111ee6', il.col, 1.5, 4);
+      drawIcon(il.icon, bx2 + 6 * U, top - 18.5 * U, 12 * U, il.col);
+      if (il.t) text(il.t, bx2 + 21 * U, top - 7.5 * U, 12 * U, '#ffffff', 'left', 900);
+    }
+    // 目標
+    if (f === currentTarget() && a.length > 1) { const top = toScreen(f.x, (f.sy ?? GROUND - 20) - 4).y; ux.fillStyle = '#ffd060'; ux.beginPath(); ux.moveTo(p.x - 6 * U, top - 30 * U); ux.lineTo(p.x + 6 * U, top - 30 * U); ux.lineTo(p.x, top - 24 * U); ux.fill(); }
+    buttons.push({ x: p.x - 28 * U, y: toScreen(0, (f.sy ?? GROUND - 30) - 10).y, w: 56 * U, h: p.y - toScreen(0, (f.sy ?? GROUND - 30) - 10).y + 20 * U, enabled: true, onTap: () => { targetIdx = aliveFoes().indexOf(f); SFX.pick(); } });
+  }
+  // 主角血條、格擋
+  const scBottom = OY + SH * S;
+  const hp = toScreen(HX, GROUND);
+  bar(hp.x - 40 * U, hp.y + 6 * U, 80 * U, 14 * U, run.hp, run.max, '#5fe3b0', `${run.hp}/${run.max}`);
+  if (run.block > 0) { box(hp.x + 42 * U, hp.y + 4 * U, 26 * U, 18 * U, '#2a3a6a', '#9ab8ff', 1.5, 3); text(`◆${run.block}`, hp.x + 55 * U, hp.y + 17 * U, 10 * U, '#fff', 'center'); }
+  if (run.burn > 0) { drawIcon('flame', hp.x - 12 * U, hp.y + 26 * U, 10 * U, '#ff8a5a'); text(String(run.burn), hp.x + 2 * U, hp.y + 35 * U, 11 * U, '#ff8a5a', 'left', 900); }
+
+  // 骰子區
+  const trayY = scBottom + 14 * U, ds = Math.min(56 * U, (CW - pad * 2) / Math.max(5, dice.length + 1));
+  box(CX + pad, trayY - 6 * U, CW - pad * 2, ds + 18 * U, '#1a1626', '#2e2840', 1.5, 6);
+  dieRects = [];
+  const totalW = dice.length * ds + (dice.length - 1) * 10 * U;
+  dice.forEach((d, i) => {
+    const x = CX + (CW - totalW) / 2 + i * (ds + 10 * U), born = Math.min(1, Math.max(0, (time - d.born) * 5));
+    if (born <= 0) return;
+    let v = d.v; if (d.spin > 0) v = 1 + ((Math.floor(time * 30) + i) % 6);
+    dieRects.push({ x, y: trayY, w: ds, h: ds, i });
+    if (drag && drag.i === i) { ux.globalAlpha = 0.25; drawDie(x, trayY, ds, d.v, {}); ux.globalAlpha = 1; return; }
+    ux.save(); ux.translate(x + ds / 2, trayY + ds / 2 + (1 - born) * -20); ux.rotate((d.spin > 0 ? d.spin * 6 : 0)); drawDie(-ds / 2, -ds / 2, ds, v, { sel: selDie === i, ice: d.ice }); ux.restore();
+  });
+  if (!dice.length && state === 'fight' && busy <= 0) text('—', CX + CW / 2, trayY + ds / 2 + 6 * U, 16 * U, '#4a4068', 'center');
+
+  // 裝備卡（2 欄）
+  const gy = trayY + ds + 22 * U, endH = 46 * U, gap = 8 * U, cols = 2;
+  const rows = Math.ceil(run.cards.length / cols), availH = H - gy - endH - 20 * U;
+  const cw = (CW - pad * 2 - gap) / cols, ch = Math.min(112 * U, (availH - gap * (rows - 1)) / Math.max(rows, 3));
+  cardRects = [];
+  const activeV = drag ? dice[drag.i]?.v : selDie >= 0 ? dice[selDie]?.v : null, activeI = drag ? drag.i : selDie;
+  run.cards.forEach((c, ci) => {
+    const x = CX + pad + (ci % cols) * (cw + gap), y = gy + Math.floor(ci / cols) * (ch + gap);
+    cardRects.push({ x, y, w: cw, h: ch, ci });
+    drawCard(x, y, cw, ch, c, ci, activeV, activeI);
+  });
+  // 結束回合
+  const canEnd = state === 'fight' && busy <= 0;
+  btn(CX + pad, H - endH - 12 * U, CW - pad * 2, endH, tr('endTurn'), endTurn, dice.length || !canEnd ? 'normal' : 'gold', canEnd);
+  // 新手提示
+  if (run.floor === 0 && run.node === 1 && run.turn === 1 && dice.length >= run.dice && !drag && busy <= 0) {
+    const bob = Math.sin(time * 5) * 3 * U, msg = tr('tapDie');
+    ux.font = FONT(12 * U, 800); const tw = ux.measureText(msg).width + 22 * U;
+    box(CX + (CW - tw) / 2, trayY - 30 * U + bob, tw, 22 * U, '#ffd060', '#b08a20', 1.5, 4);
+    text(msg, CX + CW / 2, trayY - 15 * U + bob, 12 * U, '#2a1a00', 'center');
+  }
+}
+function drawCard(x, y, w, h, c, ci, activeV, activeI) {
+  const def = CARDS[c.id], maxUses = def.uses ? def.uses(c.lv) : 1;
+  const spent = c.turnUses >= maxUses || (def.perFight && c.fightUses >= def.perFight(c.lv));
+  const valid = activeV != null && activeI >= 0 && canUse(ci, activeI);
+  const dim = c.locked || spent || (activeV != null && !valid);
+  const hover = drag && drag.over === ci;
+  box(x, y, w, h, dim ? '#16131f' : hover ? '#3a3260' : '#221d33', valid ? '#ffd060' : dim ? '#262036' : def.col + '88', valid ? 2.5 : 1.5, 7);
+  ux.globalAlpha = dim ? 0.45 : 1;
+  // 骰槽
+  const ss = Math.min(h * 0.56, w * 0.3), sxp = x + 8 * U, syp = y + (h - ss) / 2;
+  box(sxp, syp, ss, ss, '#0e0b16', valid ? '#ffd060' : '#4a4068', 1.5, 4);
+  if (def.kind === 'ballista') {
+    const need = def.charge(c.lv), left = Math.max(0, need - c.load);
+    text(String(left), sxp + ss / 2, syp + ss / 2 + 7 * U, Math.min(20 * U, ss * 0.5), '#ffd060', 'center', 900);
+  } else text(reqLabel(def, c.lv), sxp + ss / 2, syp + ss / 2 + 5 * U, Math.min(13 * U, ss * 0.34), '#c0b8e0', 'center', 900, ss - 4);
+  // 名稱與效果
+  const tx = sxp + ss + 8 * U, tw = x + w - tx - 6 * U;
+  text(L(def.n) + (c.lv > 1 ? ' +' : ''), tx, y + h * 0.36, Math.min(14 * U, h * 0.2), c.lv > 1 ? '#ffd060' : '#ffffff', 'left', 900, tw);
+  let desc = L(def.d(c.lv));
+  if (valid && def.val) desc = desc.replace(/(½🎲|🎲×2|🎲\+\d+|🎲)/, () => String(def.kind === 'atk' || def.kind === 'aoe' || def.kind === 'block' || def.kind === 'heal' ? def.val(activeV, c.lv) : activeV));
+  ux.font = FONT(Math.min(11 * U, h * 0.15), 700); ux.fillStyle = valid ? '#ffe9a0' : '#a8a0c8'; ux.textAlign = 'left';
+  wrap(desc, tx, y + h * 0.58, tw, Math.min(13 * U, h * 0.17));
+  if (c.locked) text(tr('locked'), x + w - 8 * U, y + 14 * U, 9 * U, '#ffd060', 'right', 900);
+  else if (spent) text(tr('used'), x + w - 8 * U, y + 14 * U, 9 * U, '#7a7098', 'right', 900);
+  else if (maxUses > 1 && maxUses < 9) text(`${maxUses - c.turnUses}×`, x + w - 8 * U, y + 14 * U, 10 * U, '#c0b8e0', 'right', 900);
+  ux.globalAlpha = 1;
+}
+
+/* ---------- 其他畫面 ---------- */
+function panel(w, h) {
+  ux.fillStyle = '#05040acc'; ux.fillRect(0, 0, W, H);
+  const x = CX + (CW - w) / 2, y = (H - h) / 2;
+  box(x, y, w, h, '#1a1626', '#4a4068', 2, 8); return { x, y };
+}
+function drawTitle() {
+  ux.fillStyle = '#0d0b1488'; ux.fillRect(0, 0, W, H);
+  const cy = OY + SH * S * 0.32, big = Math.min(CW * 0.15, 56 * U);
+  ux.font = FONT(big, 900); ux.textAlign = 'center'; ux.lineWidth = 8 * U; ux.strokeStyle = '#0d0b14';
+  ux.strokeText(tr('title'), W / 2, cy); ux.fillStyle = '#ffd060'; ux.fillText(tr('title'), W / 2, cy);
+  text(tr('tagline'), W / 2, cy + big * 0.6, 13 * U, '#e8e4f8', 'center', 700, CW - 20);
+  // 骰子裝飾
+  [6, 3, 5].forEach((v, i) => { ux.save(); ux.translate(W / 2 + (i - 1) * 64 * U, OY + SH * S * 0.78); ux.rotate(Math.sin(time * 1.5 + i) * 0.15); drawDie(-24 * U, -24 * U, 48 * U, v); ux.restore(); });
+  const bw = Math.min(CW - 40 * U, 300 * U), bx = CX + (CW - bw) / 2; let y = OY + SH * S + 30 * U;
+  btn(bx, y, bw, 54 * U, `▶  ${tr('play')}`, () => { if (!save.seenHowto) { howtoNext = 'run'; state = 'howto'; } else newRun(false); }, 'gold'); y += 64 * U;
+  const dk = todayKey(), db = save.daily?.[dk];
+  btn(bx, y, bw, 50 * U, `🎲  ${tr('daily')}`, () => { if (!save.seenHowto) { howtoNext = 'daily'; state = 'howto'; } else newRun(true); }); y += 56 * U;
+  text(db ? tr('dailyBest', { n: db }) : tr('dailyDesc'), W / 2, y + 4 * U, 11 * U, '#9a90b8', 'center', 700, bw); y += 22 * U;
+  btn(bx, y, bw, 42 * U, tr('howto'), () => { howtoNext = 'title'; state = 'howto'; }, 'dark'); y += 56 * U;
+  if (save.best) text(tr('best', { n: save.best }), W / 2, y, 12 * U, '#9a90b8', 'center', 700);
+  btn(CX + 10 * U, 8 * U, 40 * U, 34 * U, save.sound ? '♪' : '×', () => { save.sound = !save.sound; persist(); }, 'dark');
+}
+let howtoNext = 'title';
+function drawHowto() {
+  const w = CW - 24 * U, h = Math.min(H - 40 * U, 440 * U), { x, y } = panel(w, h);
+  text(tr('howto'), x + 18 * U, y + 36 * U, 20 * U, '#ffd060');
+  ux.font = FONT(13 * U, 700);
+  let ly = y + 66 * U;
+  MicroGame.t(T.howtoText).forEach((l, i) => {
+    text(String(i + 1), x + 18 * U, ly, 14 * U, '#ffd060', 'left', 900);
+    ux.font = FONT(13 * U, 700); ux.fillStyle = '#e8e4f8'; ux.textAlign = 'left';
+    ly += wrap(l, x + 40 * U, ly, w - 58 * U, 18 * U) * 18 * U + 10 * U;
+  });
+  btn(x + w - 150 * U, y + h - 58 * U, 132 * U, 44 * U, howtoNext === 'title' ? tr('menu') : `▶ ${tr('play')}`, () => { save.seenHowto = true; persist(); if (howtoNext === 'title') state = 'title'; else newRun(howtoNext === 'daily'); }, 'gold');
+}
+function rewardInfo(r) {
+  if (r.k === 'card') { const d = CARDS[r.id]; return { t: L(d.n), s: tr('newCard'), d: L(d.d(1)), req: reqLabel(d, 1), col: d.col }; }
+  if (r.k === 'up') { const c = run.cards[r.i], d = CARDS[c.id]; return { t: L(d.n) + ' +', s: tr('upgrade'), d: L(d.d(2)), req: reqLabel(d, 2), col: '#ffd060' }; }
+  if (r.k === 'hp') return { t: tr('maxhp'), s: '♥', d: tr('maxhpD'), col: '#5fe3b0' };
+  if (r.k === 'die') return { t: tr('extraDie'), s: '🎲', d: tr('extraDieD'), col: '#ffffff' };
+}
+function drawReward() {
+  const w = CW - 20 * U, h = Math.min(H - 30 * U, 420 * U), { x, y } = panel(w, h);
+  text(run.kind === 'boss' ? tr('victory') : tr('victory'), x + w / 2, y + 32 * U, 14 * U, '#5fe3b0', 'center');
+  text(tr('chooseReward'), x + w / 2, y + 58 * U, 20 * U, '#fff', 'center', 900);
+  const n = rewards.length, gap = 10 * U, ch = (h - 140 * U - gap * (n - 1)) / n;
+  rewards.forEach((r, i) => {
+    const info = rewardInfo(r), cy = y + 76 * U + i * (ch + gap), cx = x + 14 * U, cw = w - 28 * U;
+    buttons.push({ x: cx, y: cy, w: cw, h: ch, enabled: true, onTap: () => takeReward(r) });
+    box(cx, cy, cw, ch, '#221d33', info.col, 2, 7);
+    const ss = Math.min(ch * 0.6, 50 * U);
+    box(cx + 10 * U, cy + (ch - ss) / 2, ss, ss, '#0e0b16', '#4a4068', 1.5, 4);
+    text(info.req || info.s, cx + 10 * U + ss / 2, cy + ch / 2 + 5 * U, Math.min(14 * U, ss * 0.36), info.req ? '#c0b8e0' : info.col, 'center', 900, ss - 4);
+    text(info.t, cx + 20 * U + ss, cy + ch * 0.4, 15 * U, info.col === '#ffffff' ? '#fff' : info.col, 'left', 900, cw - ss - 30 * U);
+    if (info.req) text(info.s, cx + cw - 10 * U, cy + 18 * U, 10 * U, '#7a7098', 'right', 800);
+    ux.font = FONT(12 * U, 700); ux.fillStyle = '#c8c0e0'; ux.textAlign = 'left';
+    wrap(info.d, cx + 20 * U + ss, cy + ch * 0.4 + 18 * U, cw - ss - 34 * U, 15 * U);
+  });
+  btn(x + w / 2 - 60 * U, y + h - 52 * U, 120 * U, 38 * U, tr('skip'), () => nextNode(), 'dark');
+}
+function drawCamp() {
+  const w = CW - 20 * U, h = 300 * U, { x, y } = panel(w, h);
+  text(tr('campChoice'), x + w / 2, y + 40 * U, 20 * U, '#ffd060', 'center', 900);
+  const opts = [['rest', tr('rest'), tr('restD'), '#ff9a5a'], ['forge', tr('forge'), tr('forgeD'), '#9ab8ff']];
+  const canForge = run.cards.some((c) => c.lv < 2);
+  opts.forEach(([k, t2, d, col], i) => {
+    const cy = y + 64 * U + i * 100 * U, en = k === 'rest' || canForge;
+    buttons.push({ x: x + 14 * U, y: cy, w: w - 28 * U, h: 88 * U, enabled: en, onTap: () => campChoice(k) });
+    box(x + 14 * U, cy, w - 28 * U, 88 * U, en ? '#221d33' : '#16131f', col, 2, 7);
+    text(t2, x + 30 * U, cy + 36 * U, 17 * U, en ? col : '#5a5470', 'left', 900);
+    text(d, x + 30 * U, cy + 60 * U, 12 * U, '#c8c0e0', 'left', 700, w - 60 * U);
+  });
+}
+function drawPickCard() {
+  ux.fillStyle = '#05040ad8'; ux.fillRect(0, 0, W, H);
+  text(pickMode.kind === 'upgrade' ? tr('pickUpgrade') : tr('replace'), W / 2, 60 * U, 15 * U, '#ffd060', 'center', 900, CW - 20);
+  if (pickMode.kind === 'replace') { const d = CARDS[pickMode.id]; text(`→ ${L(d.n)}: ${L(d.d(1))}`, W / 2, 84 * U, 12 * U, '#c8c0e0', 'center', 700, CW - 20); }
+  const pad = 12 * U, cw = CW - pad * 2, ch = Math.min(80 * U, (H - 200 * U) / run.cards.length);
+  run.cards.forEach((c, i) => {
+    const y = 110 * U + i * (ch + 8 * U), en = pickMode.kind !== 'upgrade' || c.lv < 2;
+    buttons.push({ x: CX + pad, y, w: cw, h: ch, enabled: en, onTap: () => pickCard(i) });
+    drawCard(CX + pad, y, cw, ch, { ...c, turnUses: 0, fightUses: 0, locked: false }, -1, null, -1);
+    if (!en) { ux.fillStyle = '#05040a99'; ux.fillRect(CX + pad, y, cw, ch); }
+  });
+  btn(CX + CW / 2 - 60 * U, H - 60 * U, 120 * U, 40 * U, tr('skip'), () => { pickMode = null; nextNode(); }, 'dark');
+}
+function drawOver() {
+  const w = CW - 30 * U, h = 290 * U, { x, y } = panel(w, h);
+  text(run.win ? tr('escaped') : tr('defeat'), x + w / 2, y + 44 * U, 20 * U, run.win ? '#ffd060' : '#ff6a6a', 'center', 900, w - 20);
+  text(tr('runStats', { f: run.floor + 1, k: run.kills, s: run.score }), x + w / 2, y + 80 * U, 13 * U, '#e8e4f8', 'center', 700, w - 20);
+  if (run.daily) text(tr('dailyCode', { d: todayKey() }), x + w / 2, y + 104 * U, 12 * U, '#9ab8ff', 'center', 800);
+  text(tr('best', { n: save.best }), x + w / 2, y + 126 * U, 12 * U, '#9a90b8', 'center', 700);
+  // 本局裝備
+  run.cards.forEach((c, i) => text(L(CARDS[c.id].n) + (c.lv > 1 ? '+' : ''), x + w / 2 + ((i % 3) - 1) * (w / 3.2), y + 156 * U + Math.floor(i / 3) * 18 * U, 11 * U, CARDS[c.id].col, 'center', 800, w / 3.4));
+  const bw = (w - 40 * U) / 2;
+  btn(x + 14 * U, y + h - 58 * U, bw, 44 * U, tr('menu'), () => { state = 'title'; run = null; });
+  btn(x + 26 * U + bw, y + h - 58 * U, bw, 44 * U, tr('again'), () => newRun(run.daily), 'gold');
+}
+function drawPause() {
+  const w = CW - 60 * U, h = 220 * U, { x, y } = panel(w, h);
+  text(tr('paused'), x + w / 2, y + 40 * U, 20 * U, '#fff', 'center', 900);
+  btn(x + 20 * U, y + 62 * U, w - 40 * U, 46 * U, `▶ ${tr('resume')}`, () => (state = 'fight'), 'gold');
+  btn(x + 20 * U, y + 118 * U, w - 40 * U, 40 * U, save.sound ? '♪ ON' : '♪ OFF', () => { save.sound = !save.sound; persist(); }, 'dark');
+  btn(x + 20 * U, y + 166 * U, w - 40 * U, 40 * U, tr('abandon'), () => endRun(false));
+}
+function drawOverlay() {
+  ux.textAlign = 'center';
+  for (const f of floaters) {
+    const p = toScreen(f.x, f.y - (1 - f.t) * 14), a = Math.min(1, f.t * 3);
+    ux.globalAlpha = a; ux.font = FONT(13 * U * f.size, 900); ux.lineWidth = 4 * U; ux.strokeStyle = '#0d0b14';
+    ux.strokeText(f.text, p.x, p.y); ux.fillStyle = f.col; ux.fillText(f.text, p.x, p.y);
+  }
+  ux.globalAlpha = 1;
+  if (banner) {
+    const a = Math.min(1, banner.t * 2, (1.8 - banner.t) * 5); ux.globalAlpha = Math.max(0, a);
+    const y = OY + SH * S * 0.3;
+    ux.font = FONT(26 * U, 900); ux.lineWidth = 6 * U; ux.strokeStyle = '#0d0b14'; ux.strokeText(banner.title, W / 2, y); ux.fillStyle = banner.col; ux.fillText(banner.title, W / 2, y);
+    if (banner.sub) { ux.font = FONT(14 * U, 800); ux.lineWidth = 4 * U; ux.strokeText(banner.sub, W / 2, y + 22 * U); ux.fillStyle = '#fff'; ux.fillText(banner.sub, W / 2, y + 22 * U); }
+    ux.globalAlpha = 1;
+  }
+  if (toast && time < toast.until) {
+    ux.globalAlpha = Math.min(1, (toast.until - time) * 3);
+    ux.font = FONT(12 * U, 800); const tw = Math.min(CW - 20, ux.measureText(toast.text).width + 26 * U), y = OY + 22 * U;
+    box(W / 2 - tw / 2, y - 14 * U, tw, 24 * U, '#14111ef0', '#4a4068', 1.5, 4);
+    text(toast.text, W / 2, y + 2 * U, 12 * U, '#fff', 'center', 800, tw - 10); ux.globalAlpha = 1;
+  }
+}
+
+/* ---------- 輸入：點擊與拖曳 ---------- */
+const hit = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+ui.addEventListener('pointerdown', (e) => {
+  audio();
+  const x = e.clientX, y = e.clientY;
+  if (state === 'fight' && busy <= 0) {
+    const d = dieRects.find((r) => hit(r, x, y));
+    if (d) { drag = { i: d.i, x, y, sx: x, sy: y, moved: false, over: -1 }; ui.setPointerCapture(e.pointerId); SFX.pick(); return; }
+    const c = cardRects.find((r) => hit(r, x, y));
+    if (c && selDie >= 0) { if (useCard(c.ci, selDie)) { selDie = -1; } return; }
+  }
+  for (let i = buttons.length - 1; i >= 0; i--) { const b = buttons[i]; if (b.enabled && hit(b, x, y)) { SFX.pick(); b.onTap(); return; } }
+});
+ui.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (Math.hypot(drag.x - drag.sx, drag.y - drag.sy) > 8) drag.moved = true;
+  const c = cardRects.find((r) => hit(r, drag.x, drag.y)); drag.over = c ? c.ci : -1;
+});
+const endDrag = () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.moved) { selDie = selDie === d.i ? -1 : d.i; return; } // 點一下＝選取
+  if (d.over >= 0) { if (useCard(d.over, d.i)) selDie = -1; } else SFX.drop();
+};
+ui.addEventListener('pointerup', endDrag); ui.addEventListener('pointercancel', () => (drag = null));
+addEventListener('keydown', (e) => {
+  if (state === 'fight') {
+    if (e.key === 'Enter' || e.key === 'e') endTurn();
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 9) { if (selDie < 0) selDie = n - 1 < dice.length ? n - 1 : -1; else { if (useCard(n - 1, selDie)) selDie = -1; } }
+    if (e.key === 'Escape') selDie = -1;
+  } else if (state === 'title' && (e.key === 'Enter' || e.key === ' ')) newRun(false);
+});
+
+/* ---------- 主迴圈 ---------- */
+let last = performance.now();
+function update(dt) {
+  time += dt;
+  for (const e of effects) { e.fx.update(dt * e.speed); if (e.ttl !== undefined) { e.ttl -= dt; if (e.ttl <= 0) { e.fx.stop(); e.ttl = undefined; } } }
+  effects = effects.filter((e) => e.keep || !e.fx.done());
+  floaters.forEach((f) => (f.t -= dt * 0.9)); floaters = floaters.filter((f) => f.t > 0);
+  if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+  shake = Math.max(0, shake - dt); heroFlash = Math.max(0, heroFlash - dt); heroLunge = Math.max(0, heroLunge - dt);
+  for (const d of dice) d.spin = Math.max(0, d.spin - dt);
+  for (const f of foes) { f.flash = Math.max(0, f.flash - dt); f.lunge = Math.max(0, f.lunge - dt); if (f.dead) f.fade -= dt * 2; f.x += (f.tx - f.x) * Math.min(1, dt * 5); }
+  if (state === 'pause') return;
+  busy = Math.max(0, busy - dt);
+  for (const tmr of timers) tmr.t -= dt;
+  const due = timers.filter((x) => x.t <= 0); timers = timers.filter((x) => x.t > 0); due.forEach((x) => x.fn());
+}
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt);
+  drawScene();
+  ux.setTransform(DPR, 0, 0, DPR, 0, 0); ux.clearRect(0, 0, W, H); ux.imageSmoothingEnabled = false;
+  ux.fillStyle = '#0d0b14'; ux.fillRect(0, 0, W, OY); ux.fillRect(0, OY + SH * S, W, H); if (CX > 0) { ux.fillRect(0, 0, CX, H); ux.fillRect(CX + CW, 0, CX + 1, H); }
+  buttons = [];
+  if (state === 'title') drawTitle();
+  else if (state === 'howto') { drawTitle(); buttons = []; drawHowto(); }
+  else if (run) {
+    drawFightUI();
+    if (state !== 'fight') buttons = [];
+    if (state === 'reward') drawReward();
+    if (state === 'camp') drawCamp();
+    if (state === 'pickcard') drawPickCard();
+    if (state === 'over') drawOver();
+    if (state === 'pause') drawPause();
+  }
+  drawOverlay();
+  if (drag) { const d = dice[drag.i]; if (d) { const ds = 56 * U; drawDie(drag.x - ds / 2, drag.y - ds / 2, ds, d.v, { sel: true, ice: d.ice }); } }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- 測試掛鉤 ---------- */
+window.__dd = {
+  get state() { return state; }, get run() { return run; }, get foes() { return foes; }, get dice() { return dice; }, get busy() { return busy; },
+  get rewards() { return rewards; }, CARDS, canUse, useCard, endTurn, newRun, endRun, takeReward, campChoice, pickCard, nextNode,
+  step(n = 60) { for (let i = 0; i < n; i++) update(1 / 60); },
+  goto(s) { state = s; }, setTarget(i) { targetIdx = i; }, get dieRects() { return dieRects; }, get cardRects() { return cardRects; },
+};
+</script>
+</body>
+</html>

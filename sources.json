@@ -1,0 +1,8 @@
+[
+  {
+    "id": "official",
+    "name": "官方",
+    "catalog": "catalog.json",
+    "enabled": true
+  }
+]

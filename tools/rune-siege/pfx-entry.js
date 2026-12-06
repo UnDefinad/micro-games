@@ -1,0 +1,28 @@
+import { createFrame, clearFrame, createFx, composite, PAL } from '../pixelfx/src/core/index.js';
+import * as fireball from '../pixelfx/src/fx/fire/fireball.js';
+import * as flamePillar from '../pixelfx/src/fx/fire/flame-pillar.js';
+import * as fireRing from '../pixelfx/src/fx/fire/fire-ring.js';
+import * as meteor from '../pixelfx/src/fx/fire/meteor.js';
+import * as iceLance from '../pixelfx/src/fx/ice/ice-lance.js';
+import * as snowBurst from '../pixelfx/src/fx/ice/snowflake-burst.js';
+import * as frostNova from '../pixelfx/src/fx/ice/frost-nova.js';
+import * as iceSpikes from '../pixelfx/src/fx/ice/ice-spikes.js';
+import * as blizzard from '../pixelfx/src/fx/ice/blizzard-vortex.js';
+import * as iceShatter from '../pixelfx/src/fx/ice/ice-shatter.js';
+import * as zapHit from '../pixelfx/src/fx/lightning/zap-hit.js';
+import * as strike from '../pixelfx/src/fx/lightning/lightning-strike.js';
+import * as thunderclap from '../pixelfx/src/fx/lightning/thunderclap.js';
+import * as earthSpike from '../pixelfx/src/fx/nature/earth-spike.js';
+import * as quake from '../pixelfx/src/fx/nature/quake.js';
+import * as groundSlam from '../pixelfx/src/fx/impacts/ground-slam.js';
+import * as plasma from '../pixelfx/src/fx/explosions/plasma-explosion.js';
+import * as manaBurst from '../pixelfx/src/fx/arcane/mana-burst.js';
+import * as hitSpark from '../pixelfx/src/fx/impacts/hit-spark.js';
+import * as critHit from '../pixelfx/src/fx/impacts/crit-hit.js';
+import * as bluntHit from '../pixelfx/src/fx/impacts/blunt-hit.js';
+import * as poof from '../pixelfx/src/fx/spawn/poof.js';
+import * as portal from '../pixelfx/src/fx/spawn/spawn-portal.js';
+import * as firework from '../pixelfx/src/fx/explosions/firework-burst.js';
+import * as heal from '../pixelfx/src/fx/holy/heal-aoe.js';
+window.PFX = { createFrame, clearFrame, createFx, composite, PAL,
+  fx: { fireball, flamePillar, fireRing, meteor, iceLance, snowBurst, frostNova, iceSpikes, blizzard, iceShatter, zapHit, strike, thunderclap, earthSpike, quake, groundSlam, plasma, manaBurst, hitSpark, critHit, bluntHit, poof, portal, firework, heal } };
