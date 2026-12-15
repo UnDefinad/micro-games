@@ -3,3 +3,14 @@ catalog.json
 node_modules/
 .DS_Store
 Thumbs.db
+
+
+# 本機一鍵推送（不提交）
+push.bat
+
+# 本機待上架遊戲與上架工具（不提交）
+backlog/
+release.bat
+release.ps1
+backlog-setup.bat
+backlog-setup.ps1

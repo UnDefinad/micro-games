@@ -1,14 +1,24 @@
 {
   "support": {
-    "github": "",
+    "github": "https://github.com/UnDefinad/micro-games",
     "links": [
       {
         "id": "kofi",
         "icon": "☕",
-        "label": { "en": "Buy me a coffee on Ko-fi", "zh": "在 Ko-fi 請我喝杯咖啡" },
-        "desc": { "en": "One-time or monthly support. A support page is on the way.", "zh": "單次或每月贊助。贊助頁面準備中。" },
-        "url": ""
+        "label": {
+          "en": "Buy me a coffee on Ko-fi",
+          "zh": "在 Ko-fi 請我喝杯咖啡"
+        },
+        "desc": {
+          "en": "One-time or monthly support.",
+          "zh": "單次或每月贊助。"
+        },
+        "url": "https://ko-fi.com/undefinad"
       }
     ]
+  },
+  "channel": {
+    "youtube": "https://www.youtube.com/channel/UCMCkjL5WdTAh0NyZHtisYjA",
+    "repo": "https://github.com/UnDefinad/micro-games"
   }
 }

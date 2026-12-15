@@ -106,7 +106,30 @@ function startCountdown() {
   tickTimer = setInterval(tick, 1000);
 }
 // 今天上架的遊戲（以上架時間點來算「今天」）
-const isToday = (g) => g.date && Date.now() - new Date(g.date + 'T00:00:00+08:00').getTime() < 86400000;
+const isToday = (g) => { if (!g.date) return false; const d = Date.now() - new Date(g.date + 'T00:00:00+08:00').getTime(); return d >= 0 && d < 86400000; };
+
+/* ---------- 頻道與原始碼連結（取代原本的上架倒數） ---------- */
+const YT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1z"/></svg>';
+const GH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>';
+/* ---------- 預告中的功能（鎖住，點了只會提示「即將推出」） ---------- */
+const LOCK_ICON = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
+const UPCOMING = ['leaderboard', 'daily', 'cloud', 'reviews', 'creator'];
+const UPCOMING_ICON = { leaderboard: '🏆', daily: '📅', cloud: '☁️', reviews: '💬', creator: '🛠️' };
+function lockedTileHTML(id) {
+  return `<button class="locked-tile" data-locked="${id}" aria-disabled="true">
+    <span class="lt-icon" aria-hidden="true">${UPCOMING_ICON[id]}</span>
+    <span class="lt-text"><b>${esc(t('soon.' + id))}</b><small>${esc(t('soon.' + id + 'D'))}</small></span>
+    <span class="lt-badge">${LOCK_ICON}${esc(t('soon.badge'))}</span></button>`;
+}
+function lockedBtnHTML(id, label) { return `<button class="btn ghost locked-btn" data-locked="${id}" aria-disabled="true">${LOCK_ICON}<span>${esc(label)}</span></button>`; }
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-locked]'); if (!b) return; e.preventDefault(); toast(esc(t('soon.toast', { f: t('soon.' + b.dataset.locked) }))); });
+
+function channelBarHTML() {
+  const ch = site.channel || {}; const items = [];
+  if (ch.youtube) items.push(`<a class="chan-link yt" href="${esc(ch.youtube)}" target="_blank" rel="noopener">${YT_ICON}<span>${t('chan.youtube')}</span></a>`);
+  if (ch.repo) items.push(`<a class="chan-link gh" href="${esc(ch.repo)}" target="_blank" rel="noopener">${GH_ICON}<span>${t('chan.repo')}</span></a>`);
+  return items.length ? `<div class="marquee chan-bar">${items.join('')}</div>` : '';
+}
 
 /* ---------- 頂部列 / 導覽 / 語言 ---------- */
 function renderChrome() {
@@ -231,14 +254,13 @@ function viewStore() {
           <button class="btn ghost icon" id="heroShare" aria-label="${esc(t('share'))}">${SHARE_ICON}</button>
         </div>
       </div>
-      <div class="marquee" aria-live="off">
-        <span class="marquee-label">${t('nextIn')}</span>
-        <span class="marquee-time" id="countdown">--:--:--</span>
-      </div>
+      ${channelBarHTML()}
     </section>` : ''}
     ${recent.length ? `
     <div class="section-head"><h2>${t('continuePlaying')}</h2><a href="#/library">${t('seeLibrary')}</a></div>
     <section class="shelf scroll-x">${recent.map(cardHTML).join('')}</section>` : ''}
+    <div class="section-head"><h2>${t('soon.title')}</h2></div>
+    <section class="shelf scroll-x locked-shelf">${UPCOMING.map(lockedTileHTML).join('')}</section>
     <div class="section-head"><h2>${t('allGames')} <small>${catalog.length}</small></h2></div>
     <section class="toolbar">
       <input id="q" class="input" type="search" placeholder="${esc(t('searchPh'))}" value="${esc(storeUI.q)}" aria-label="${esc(t('searchPh'))}">
@@ -264,7 +286,6 @@ function viewStore() {
     updateGrid();
   }));
   document.getElementById('heroShare')?.addEventListener('click', () => shareGame(f));
-  startCountdown();
   updateGrid();
 }
 
@@ -303,6 +324,7 @@ function viewGame(g) {
           <a class="btn play big" href="#/play/${enc(g.key)}">▶ ${s.plays ? t('continue') : t('play')}</a>
           <button class="btn ghost" id="favBtn">${s.fav ? t('faved') : t('fav')}</button>
           <button class="btn ghost icon" id="shareBtn" aria-label="${esc(t('share'))}">${SHARE_ICON}</button>
+          ${lockedBtnHTML('leaderboard', t('soon.leaderboard'))}
           ${g.video ? `<a class="btn ghost" href="${esc(g.video)}" target="_blank" rel="noopener">▶ ${t('trailer')}</a>` : ''}
         </div>
         <dl class="facts">
@@ -506,6 +528,7 @@ function viewProfile() {
         <div class="profile-main">
           <input id="pname" class="input name-input" maxlength="20" value="${esc(d.profile.name)}" placeholder="${esc(t('player'))}" aria-label="Name">
           <div class="muted">${esc(t('joined', { d: fmtDate(d.profile.createdAt) }))}</div>
+          ${lockedBtnHTML('cloud', t('soon.cloudBtn'))}
           <div class="avatars">${AVATARS.map((a) => `<button class="${a === d.profile.avatar ? 'on' : ''}" data-a="${a}">${a}</button>`).join('')}</div>
         </div>
       </div>

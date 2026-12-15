@@ -138,6 +138,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 14px 14px 28px; }
   padding: 10px 16px; font-family: var(--f-pixel);
 }
 .marquee-label { color: var(--muted); font-size: .9rem; }
+.chan-bar { justify-content: flex-start; gap: 10px; }
+.chan-link { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; font: 700 .9rem var(--f-body); }
+.chan-link svg { width: 20px; height: 20px; }
+.chan-link.yt svg { color: #ff4e45; }
+.chan-link:hover, .chan-link:focus-visible { border-color: var(--gold); color: var(--gold); }
 .marquee-time { color: var(--gold); font-size: 1.5rem; font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px #ffcf3f66; }
 
 /* ---------- 區塊標題、繼續遊玩 ---------- */
@@ -338,3 +343,16 @@ body.playing .toast { padding: 8px 12px; font-size: .85rem; }
 .support-page h1 { font: 700 1.8rem var(--f-pixel); margin: 0 0 8px; }
 .support-page .lead { color: var(--muted); margin: 0 0 20px; }
 @media (min-width: 760px) { .support-card { grid-template-columns: 1fr 1.2fr; align-items: center; padding: 24px; } }
+
+/* ---------- 即將推出（鎖住的功能） ---------- */
+.locked-shelf { gap: 12px; }
+.locked-tile { flex: 0 0 auto; width: 230px; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; text-align: left;
+  padding: 14px; border-radius: var(--r); border: 1px dashed var(--line); background: repeating-linear-gradient(135deg, #ffffff05 0 10px, transparent 10px 20px), var(--bg-2);
+  color: var(--muted); font: inherit; cursor: not-allowed; }
+.lt-icon { font-size: 1.6rem; filter: grayscale(1); opacity: .7; grid-row: span 2; }
+.lt-text b { display: block; color: var(--text); opacity: .75; font-size: .98rem; }
+.lt-text small { display: block; font-size: .8rem; line-height: 1.35; margin-top: 2px; }
+.lt-badge { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #ffffff0d; color: var(--muted); font-size: .72rem; font-weight: 700; }
+.lock { width: 14px; height: 14px; }
+.locked-btn { display: inline-flex; align-items: center; gap: 6px; opacity: .55; cursor: not-allowed; border-style: dashed; }
+.locked-btn .lock { width: 16px; height: 16px; }
