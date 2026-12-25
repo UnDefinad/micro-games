@@ -1,0 +1,30 @@
+{
+  "id": "2026-12-25-hearthline",
+  "title": { "en": "Hearthline", "zh": "爐火鐵道" },
+  "description": {
+    "en": "On a long snowy night, travellers wait on cold platforms for a train home. Draw railway lines straight across the snow, link village to village, and reshape the network as new places light up. Lines, engines and bridges are always one short. Blizzards drift across the map and bury any track that trains don't keep clear, while every traveller you bring home warms a village and buys it a little more time. Four maps, a gift to choose each dawn, and seven nights to reach the festival morning.",
+    "zh": "漫長的雪夜裡，旅人在寒冷的月台等車回家。直接在雪地上畫出鐵道，把村子一座座連起來，並隨著新的燈火亮起不斷調整路線。路線、火車頭和橋永遠少那麼一點。暴風雪會飄過地圖，掩埋沒有列車常跑的鐵軌；而每送一個人到家，村子就會變暖，也能多撐一會兒。共有四張地圖，每天清晨選一件禮物，撐過七個夜晚，迎接節慶的早晨。"
+  },
+  "date": "2026-12-25",
+  "tags": ["strategy", "simulation", "casual", "3d", "endless", "winter"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.webp",
+  "controls": {
+    "en": "Drag from village to village to lay a line. Drag a line's round end to extend it, or its middle to add a stop. Tap a coloured button to add trains or remove the line. Two fingers or the wheel zoom. Keyboard: Space to pause, 1 and 2 for speed.",
+    "zh": "從一個村子拖到另一個村子鋪設路線。拖曳路線末端的圓點可以延伸，拖曳中段可以加站。點下方的顏色按鈕可以加車或拆線。雙指或滾輪縮放。鍵盤：空白鍵暫停，1、2 切換速度。"
+  },
+  "orientation": "landscape",
+  "scoreLabel": { "en": "Brought home", "zh": "送到家的人數" },
+  "scoreUnit": { "en": "travellers", "zh": "人" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "home50", "name": { "en": "Someone's Waiting Up", "zh": "有人在等門" }, "desc": { "en": "Bring 50 travellers home in one run", "zh": "一局送 50 人到家" }, "icon": "🏠" },
+    { "id": "loop", "name": { "en": "Full Circle", "zh": "繞一圈" }, "desc": { "en": "Close a line into a loop", "zh": "把一條路線接成環線" }, "icon": "⭕" },
+    { "id": "plow", "name": { "en": "Through the Drift", "zh": "破雪前行" }, "desc": { "en": "Drive a train through buried track", "zh": "讓列車衝過被掩埋的鐵軌" }, "icon": "❄️" },
+    { "id": "night4", "name": { "en": "Four Nights", "zh": "四個夜晚" }, "desc": { "en": "Keep the lights on for four nights", "zh": "守住四個夜晚" }, "icon": "🌙" },
+    { "id": "home300", "name": { "en": "The Whole Valley", "zh": "整座山谷" }, "desc": { "en": "Bring 300 travellers home in one run", "zh": "一局送 300 人到家" }, "icon": "🚂" },
+    { "id": "win", "name": { "en": "Festival Morning", "zh": "節慶的早晨" }, "desc": { "en": "Last seven nights", "zh": "撐過七個夜晚" }, "icon": "🎆" }
+  ],
+  "sdk": 1
+}
