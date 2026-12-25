@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bounce Composer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #10132a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+<script src="../../sdk/microgame.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+/* =========================================================================
+   BOUNCE COMPOSER — 彈跳作曲機
+   畫線＝放一根琴鍵。線越長音越低（像木琴），顏色代表音高。
+   放下滴球器，它會跟著拍子掉球；球打到哪根線就彈出哪個音。
+   因為物理是固定步長、掉球對齊拍子，同一個佈局會一直重複同一段旋律——就變成一首歌。
+   ========================================================================= */
+const T = {
+  title: { en: 'BOUNCE COMPOSER', zh: '彈跳作曲機' },
+  sub: { en: 'Draw lines. Drop balls. Make a song.', zh: '畫線、掉球，做出一首歌。' },
+  start: { en: 'Start composing', zh: '開始作曲' },
+  random: { en: 'Surprise me', zh: '隨機一首' },
+  draw: { en: 'Draw', zh: '畫線' }, drop: { en: 'Dropper', zh: '滴球器' }, erase: { en: 'Erase', zh: '擦除' },
+  play: { en: 'Play', zh: '播放' }, pause: { en: 'Pause', zh: '暫停' }, clear: { en: 'Clear', zh: '清空' },
+  tempo: { en: 'Tempo', zh: '速度' }, sound: { en: 'Sound', zh: '音色' }, slots: { en: 'Save', zh: '存檔' },
+  inst0: { en: 'Marimba', zh: '木琴' }, inst1: { en: 'Bell', zh: '鐘琴' }, inst2: { en: 'Pluck', zh: '撥弦' }, inst3: { en: 'Chip', zh: '晶片' },
+  kind0: { en: 'Note', zh: '音符' }, kind1: { en: 'Drum', zh: '鼓' }, kind2: { en: 'Spring', zh: '彈簧' },
+  hintDraw: { en: 'Drag to draw a line. Longer = lower note.', zh: '拖曳畫線，線越長音越低。' },
+  hintDrop: { en: 'Tap to place a dropper. Tap it again to change its rhythm.', zh: '點一下放滴球器，再點它可以換節奏。' },
+  hintErase: { en: 'Tap or swipe over things to erase them.', zh: '點或劃過要擦掉的東西。' },
+  hintStart: { en: 'Draw a line under the dropper and press Play.', zh: '在滴球器下方畫一條線，再按播放。' },
+  saved: { en: 'Saved to slot {n}', zh: '已存到第 {n} 格' }, loaded: { en: 'Loaded slot {n}', zh: '已讀取第 {n} 格' },
+  empty: { en: 'Empty', zh: '空' }, back: { en: 'Back', zh: '返回' },
+  slotHint: { en: 'Tap a slot to load it. Hold to save over it.', zh: '點一下讀取，長按存檔覆蓋。' },
+  notes: { en: 'notes', zh: '音' }, loop: { en: 'Your song loops every {n} beats', zh: '你的歌每 {n} 拍循環一次' },
+  every: { en: 'every {n}', zh: '每 {n} 拍' },
+};
+const tr = (k, v = {}) => MicroGame.t(T[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+
+/* ---------- 存檔 ---------- */
+let save = { slots: [null, null, null], total: 0, inst: 0, tempo: 104, last: null };
+let got = {};
+MicroGame.ready().then((d) => { if (d.save && typeof d.save === 'object') save = { ...save, ...d.save }; (d.achievements || []).forEach((i) => (got[i] = 1)); inst = save.inst || 0; tempo = save.tempo || 104; if (save.last) loadLayout(save.last); });
+const unlock = (id) => { if (!got[id]) { got[id] = 1; MicroGame.unlock(id); toast(null); } };
+let persistT = 0; const persist = () => { save.last = layoutData(); save.inst = inst; save.tempo = tempo; MicroGame.save(save); };
+
+/* ---------- 版面 ---------- */
+const cv = document.getElementById('c'), x = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, U = 1, WW = 400, WH = 700, K = 1, OX = 0, OY = 0, BAR_H = 0, PORT = true;
+function layout() {
+  W = innerWidth; H = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.8, Math.min(1.4, Math.min(W, H) / 390)); PORT = H >= W;
+  BAR_H = (PORT ? 132 : 72) * U;
+  if (window.__cover) { BAR_H = 0; K = W / WW; WH = 700; OX = 0; OY = -10 * K; return; }
+  const availH = H - BAR_H - 8;
+  // 世界固定寬 400，高度依畫面
+  if (PORT) { K = W / WW; WH = availH / K; OX = 0; OY = 0; }
+  else { WH = 700; K = Math.min(availH / WH, (W - 16) / WW); OX = (W - WW * K) / 2; OY = 0; }
+}
+addEventListener('resize', layout); layout();
+const toS = (wx, wy) => [OX + wx * K, OY + wy * K], toW = (sx, sy) => [(sx - OX) / K, (sy - OY) / K];
+
+/* =========================================================================
+   音樂
+   ========================================================================= */
+const SCALE = [0, 2, 4, 7, 9];            // 大調五聲音階
+const NOTES = []; for (let o = 0; o < 3; o++) for (const s of SCALE) NOTES.push(60 - 12 + o * 12 + s);   // 15 個音，C3–A5
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const LMIN = 26, LMAX = 250;
+function noteOfLen(L) { const k = Math.round((1 - (Math.min(LMAX, Math.max(LMIN, L)) - LMIN) / (LMAX - LMIN)) * (NOTES.length - 1)); return k; }
+function lenOfNote(k) { return LMAX - k / (NOTES.length - 1) * (LMAX - LMIN); }
+const hue = (k) => (k / NOTES.length) * 300 + 10;
+let ac = null, master = null, verb = null, inst = 0, tempo = 104, muted = false;
+function audio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.55;
+    const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
+    // 簡單殘響
+    const len = ac.sampleRate * 1.6, ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    verb = ac.createConvolver(); verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = 0.22; verb.connect(vg); vg.connect(master);
+  } catch (e) { ac = null; }
+}
+const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function voice(m, vel, pan) {
+  if (!ac || muted) return; const t = ac.currentTime + 0.005, f = mf(m);
+  const out = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; out.gain.value = 0;
+  if (p) { p.pan.value = pan; out.connect(p); p.connect(master); p.connect(verb); } else { out.connect(master); out.connect(verb); }
+  const v = 0.22 * vel;
+  const osc = (type, freq, g, dec, det = 0) => { const o = ac.createOscillator(), gg = ac.createGain(); o.type = type; o.frequency.value = freq; o.detune.value = det; gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(g, t + 0.004); gg.gain.exponentialRampToValueAtTime(0.0001, t + dec); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dec + 0.05); };
+  out.gain.setValueAtTime(1, t);
+  if (inst === 0) { osc('sine', f, v, 0.9); osc('sine', f * 4, v * 0.25, 0.12); osc('triangle', f * 2, v * 0.15, 0.3); }
+  else if (inst === 1) { osc('sine', f * 2, v * 0.8, 2.2); osc('sine', f * 5.4, v * 0.2, 0.8); osc('sine', f * 2.76 * 2, v * 0.1, 0.5); }
+  else if (inst === 2) { osc('sawtooth', f, v * 0.35, 0.45); osc('sawtooth', f, v * 0.3, 0.45, 9); osc('sine', f / 2, v * 0.5, 0.4); }
+  else { osc('square', f, v * 0.28, 0.25); osc('square', f * 2, v * 0.1, 0.12); }
+}
+function drum(k, vel) {
+  if (!ac || muted) return; const t = ac.currentTime + 0.005, g = ac.createGain(); g.connect(master); g.gain.value = vel * 0.6;
+  if (k === 0) { const o = ac.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); const e = ac.createGain(); e.gain.setValueAtTime(1, t); e.gain.exponentialRampToValueAtTime(0.001, t + 0.35); o.connect(e); e.connect(g); o.start(t); o.stop(t + 0.4); return; }
+  const len = ac.sampleRate * 0.25, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = k === 1 ? 'bandpass' : 'highpass'; f.frequency.value = k === 1 ? 1800 : 7000; const e = ac.createGain();
+  e.gain.setValueAtTime(k === 1 ? 0.9 : 0.4, t); e.gain.exponentialRampToValueAtTime(0.001, t + (k === 1 ? 0.18 : 0.05)); s.connect(f); f.connect(e); e.connect(g); s.start(t);
+  if (k === 1) { const o = ac.createOscillator(); o.frequency.value = 190; const e2 = ac.createGain(); e2.gain.setValueAtTime(0.5, t); e2.gain.exponentialRampToValueAtTime(0.001, t + 0.08); o.connect(e2); e2.connect(g); o.start(t); o.stop(t + 0.1); }
+}
+function springSfx() { if (!ac || muted) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(880, t + 0.12); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.2); }
+
+/* =========================================================================
+   世界
+   ========================================================================= */
+let bars = [], drops = [], balls = [], parts = [], pops = [];
+let playing = false, beat = 0, beatT = 0, tool = 'draw', kind = 0, simT = 0, playNotes = 0, history = [], sessionNotes = 0;
+const R = 7, G = 900, DT = 1 / 240;
+function mkBar(x1, y1, x2, y2, kd = 0) { const L = Math.hypot(x2 - x1, y2 - y1); const k = kd === 0 ? noteOfLen(L) : kd === 1 ? (L > 150 ? 0 : L > 70 ? 1 : 2) : 0; return { x1, y1, x2, y2, L, k, kind: kd, glow: 0, wob: 0, wv: 0 }; }
+function layoutData() { return { b: bars.map((b) => [Math.round(b.x1), Math.round(b.y1), Math.round(b.x2), Math.round(b.y2), b.kind]), d: drops.map((d) => [Math.round(d.x), Math.round(d.y), d.every]), wh: Math.round(WH) }; }
+function loadLayout(L) {
+  if (!L) return; const sy = WH / (L.wh || WH);
+  bars = (L.b || []).map((a) => mkBar(a[0], a[1] * sy, a[2], a[3] * sy, a[4] || 0)); drops = (L.d || []).map((a) => ({ x: a[0], y: a[1] * sy, every: a[2] || 2, flash: 0 }));
+  balls = []; beat = 0; beatT = 0;
+}
+function pushHist() { history.push(JSON.stringify(layoutData())); if (history.length > 40) history.shift(); }
+function undo() { const h = history.pop(); if (h) { loadLayout(JSON.parse(h)); persist(); } }
+
+/* ---------- 隨機生成：沿著球的實際路徑擺琴鍵，保證每根都會被打到 ---------- */
+function randomSong(quiet) {
+  if (!quiet) pushHist(); bars = []; drops = []; balls = [];
+  const nd = 1 + Math.floor(Math.random() * 3), xs = nd === 1 ? [200] : nd === 2 ? [130, 270] : [90, 200, 310];
+  const chord = [[0, 2, 4], [1, 3, 4], [0, 2, 3]][Math.floor(Math.random() * 3)];
+  xs.forEach((dx, i) => {
+    const d = { x: dx + (Math.random() - 0.5) * 30, y: 40, every: [1, 2, 2, 4][Math.floor(Math.random() * 4)], flash: 0 }; drops.push(d);
+    // 模擬一顆球
+    let bx = d.x, by = d.y + 12, vx = 0, vy = 0, placed = 0, guard = 0; const base = 5 + i * 3;
+    while (by < WH - 40 && placed < 6 && guard++ < 4000) {
+      vy += G * DT; bx += vx * DT; by += vy * DT;
+      if (by > 110 + placed * ((WH - 200) / 6) + Math.random() * 10 && vy > 0) {
+        const step = chord[placed % chord.length] + (placed % 2 ? 5 : 0), k = Math.max(0, Math.min(NOTES.length - 1, base + step - 3)), L = lenOfNote(k);
+        const ang = (placed % 2 ? 1 : -1) * (0.18 + Math.random() * 0.25) * (bx > 200 ? -1 : 1);
+        const b = mkBar(bx - Math.cos(ang) * L / 2, by + 10 - Math.sin(ang) * L / 2, bx + Math.cos(ang) * L / 2, by + 10 + Math.sin(ang) * L / 2, 0);
+        if (b.x1 > 8 && b.x2 < 392 && b.x1 < 392 && b.x2 > 8) { bars.push(b); placed++;
+          // 讓模擬球彈離這根
+          const nx = -(b.y2 - b.y1) / b.L, ny = (b.x2 - b.x1) / b.L, s = ny > 0 ? -1 : 1; const vn = vx * nx * s + vy * ny * s; vx -= 1.85 * vn * nx * s; vy -= 1.85 * vn * ny * s; by -= 6;
+        }
+      }
+      if (bx < R) { bx = R; vx = Math.abs(vx); } if (bx > WW - R) { bx = WW - R; vx = -Math.abs(vx); }
+    }
+  });
+  // 一根鼓
+  if (Math.random() < 0.7) { const y = WH - 60; bars.push(mkBar(150, y, 250, y + 4, 1)); }
+  playing = true; beat = 0; beatT = 0; if (!quiet) { unlock('random'); persist(); }
+}
+
+/* ---------- 物理 ---------- */
+function step(dt) {
+  if (!playing) return;
+  simT += dt; const spb = 60 / tempo / 2;          // 八分音符為一格
+  beatT += dt;
+  while (beatT >= spb) { beatT -= spb; beat++;
+    for (const d of drops) if (beat % d.every === 0) { if (balls.length < 90) balls.push({ x: d.x, y: d.y + 10, vx: 0, vy: 0, life: 0, hue: 50, trail: [] }); d.flash = 1; }
+  }
+  const sub = Math.max(1, Math.round(dt / DT));
+  for (let s = 0; s < sub; s++) {
+    for (const b of balls) {
+      b.vy += G * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.life += DT;
+      if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * 0.8; } if (b.x > WW - R) { b.x = WW - R; b.vx = -Math.abs(b.vx) * 0.8; }
+      for (const bar of bars) {
+        const dx = bar.x2 - bar.x1, dy = bar.y2 - bar.y1, t = Math.max(0, Math.min(1, ((b.x - bar.x1) * dx + (b.y - bar.y1) * dy) / (bar.L * bar.L)));
+        const px = bar.x1 + dx * t, py = bar.y1 + dy * t, ex = b.x - px, ey = b.y - py, dist = Math.hypot(ex, ey);
+        if (dist < R + 3 && dist > 0) {
+          const nx = ex / dist, ny = ey / dist, vn = b.vx * nx + b.vy * ny;
+          if (vn < 0) {
+            const e = bar.kind === 2 ? 1.25 : 0.86; b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
+            if (bar.kind === 2 && Math.hypot(b.vx, b.vy) < 520) { b.vx *= 1.1; b.vy *= 1.1; }
+            hit(bar, b, Math.min(1, -vn / 500), px, py);
+          }
+          b.x = px + nx * (R + 3.01); b.y = py + ny * (R + 3.01);
+        }
+      }
+    }
+  }
+  balls = balls.filter((b) => b.y < WH + 30 && b.life < 30);
+  for (const b of balls) { b.trail.push([b.x, b.y]); if (b.trail.length > 7) b.trail.shift(); }
+}
+function hit(bar, ball, vel, px, py) {
+  if (vel < 0.08) return;
+  bar.glow = 1; bar.wv += vel * 40 * (Math.random() < 0.5 ? 1 : -1); ball.hue = bar.kind === 0 ? hue(bar.k) : bar.kind === 1 ? 0 : 160;
+  const pan = (px / WW - 0.5) * 1.2;
+  if (bar.kind === 0) { voice(NOTES[bar.k], 0.35 + vel * 0.65, pan); pops.push({ x: px, y: py, t: 0, s: NAMES[NOTES[bar.k] % 12], h: hue(bar.k) }); }
+  else if (bar.kind === 1) drum(bar.k, 0.4 + vel * 0.6); else springSfx();
+  for (let i = 0; i < 6; i++) parts.push({ x: px, y: py, vx: (Math.random() - 0.5) * 160, vy: -Math.random() * 160, t: 0, h: ball.hue });
+  if (bar.kind === 0) { sessionNotes++; save.total++; playNotes++;
+    if (save.total >= 1) unlock('first'); if (save.total >= 1000) unlock('k1');
+    noteLog.push([simT, bar.k]); if (noteLog.length > 64) noteLog.shift();
+    const recent = new Set(noteLog.filter((n) => simT - n[0] < 4).map((n) => n[1])); if (recent.size >= 8) unlock('rainbow');
+  }
+}
+let noteLog = [];
+// 每 10 秒回報一次「最近 10 秒彈了幾個音」當作分數（越熱鬧越高）
+let scoreWin = 0, lastScoreNotes = 0;
+
+/* =========================================================================
+   繪圖
+   ========================================================================= */
+const FONT = (s, w = 700) => `${w} ${Math.round(s)}px "Avenir Next", "Segoe UI", system-ui, -apple-system, "Noto Sans TC", sans-serif`;
+const MONO = (s, w = 800) => `${w} ${Math.round(s)}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+let btns = [], scene = 'title', time = 0, toastMsg = null, drawing = null, hover = null, slotsOpen = false;
+function toast(k, v) { if (k) toastMsg = { s: tr(k, v), t: 0 }; }
+function rr(a, b, w, h, r) { x.beginPath(); x.roundRect(a, b, w, h, r); }
+function btn(id, label, bx, by, w, h, on, col = '#ffe066', extra) {
+  btns.push({ id, x: bx, y: by, w, h, ...extra });
+  x.fillStyle = on ? col : 'rgba(255,255,255,0.08)'; rr(bx, by, w, h, 12 * U); x.fill();
+  if (!on) { x.strokeStyle = 'rgba(255,255,255,0.18)'; x.lineWidth = 1; x.stroke(); }
+  x.fillStyle = on ? '#14162b' : '#eef0ff'; x.font = FONT(Math.min(14 * U, h * 0.36)); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const lines = String(label).split('\n'); lines.forEach((l, i) => x.fillText(l, bx + w / 2, by + h / 2 + (i - (lines.length - 1) / 2) * h * 0.32 + 1)); x.textBaseline = 'alphabetic';
+}
+function drawWorld() {
+  // 背景
+  const [ax, ay] = toS(0, 0), [bx2, by2] = toS(WW, WH);
+  const g = x.createLinearGradient(0, ay, 0, by2); g.addColorStop(0, '#171a38'); g.addColorStop(1, '#0d0f22'); x.fillStyle = g; x.fillRect(ax, ay, bx2 - ax, by2 - ay);
+  // 拍子格線（橫線依每拍滑動，提示節奏）
+  x.strokeStyle = 'rgba(255,255,255,0.035)'; x.lineWidth = 1; for (let gx = 0; gx <= WW; gx += 25) { const [sx] = toS(gx, 0); x.beginPath(); x.moveTo(sx, ay); x.lineTo(sx, by2); x.stroke(); }
+  for (let gy = 0; gy <= WH; gy += 25) { const [, sy] = toS(0, gy); x.beginPath(); x.moveTo(ax, sy); x.lineTo(bx2, sy); x.stroke(); }
+  // 琴鍵
+  for (const b of bars) drawBar(b, 1);
+  if (drawing && drawing.x2 !== undefined) { const pb = mkBar(drawing.x1, drawing.y1, drawing.x2, drawing.y2, kind); drawBar(pb, 0.75, true); }
+  // 滴球器
+  for (const d of drops) {
+    const [sx, sy] = toS(d.x, d.y), r = 13 * K; d.flash = Math.max(0, d.flash - 0.05);
+    x.fillStyle = `rgba(255,224,102,${0.15 + d.flash * 0.4})`; x.beginPath(); x.arc(sx, sy, r * 1.7, 0, 6.283); x.fill();
+    x.fillStyle = '#ffe066'; x.beginPath(); x.moveTo(sx - r, sy - r * 0.6); x.lineTo(sx + r, sy - r * 0.6); x.lineTo(sx, sy + r); x.closePath(); x.fill(); x.strokeStyle = '#14162b'; x.lineWidth = 2; x.stroke();
+    x.fillStyle = '#14162b'; x.font = MONO(10 * K); x.textAlign = 'center'; x.fillText(d.every === 1 ? '♪' : d.every === 2 ? '♩' : d.every === 4 ? '𝅗𝅥' : '𝅝', sx, sy + 2);
+    x.fillStyle = 'rgba(255,224,102,0.7)'; x.font = MONO(9 * K, 700); x.fillText('×' + d.every, sx, sy - r * 1.1);
+  }
+  // 球
+  for (const b of balls) {
+    b.trail.forEach(([tx, ty], i) => { const [sx, sy] = toS(tx, ty); x.fillStyle = `hsla(${b.hue},90%,65%,${i / b.trail.length * 0.35})`; x.beginPath(); x.arc(sx, sy, R * K * (0.4 + i / b.trail.length * 0.5), 0, 6.283); x.fill(); });
+    const [sx, sy] = toS(b.x, b.y); x.shadowColor = `hsl(${b.hue},90%,65%)`; x.shadowBlur = 14; x.fillStyle = '#fff'; x.beginPath(); x.arc(sx, sy, R * K, 0, 6.283); x.fill(); x.shadowBlur = 0;
+    x.fillStyle = `hsl(${b.hue},90%,70%)`; x.beginPath(); x.arc(sx, sy, R * K * 0.55, 0, 6.283); x.fill();
+  }
+  for (const p of parts) { const [sx, sy] = toS(p.x, p.y); x.globalAlpha = Math.max(0, 1 - p.t * 2.5); x.fillStyle = `hsl(${p.h},90%,70%)`; x.fillRect(sx - 2, sy - 2, 4, 4); } x.globalAlpha = 1;
+  for (const p of pops) { const [sx, sy] = toS(p.x, p.y); x.globalAlpha = Math.max(0, 1 - p.t * 1.6); x.fillStyle = `hsl(${p.h},90%,75%)`; x.font = MONO(12 * K); x.textAlign = 'center'; x.fillText(p.s, sx, sy - 14 * K - p.t * 30 * K); } x.globalAlpha = 1;
+}
+function drawBar(b, a, preview) {
+  const [s1x, s1y] = toS(b.x1, b.y1), [s2x, s2y] = toS(b.x2, b.y2);
+  const nx = -(b.y2 - b.y1) / (b.L || 1), ny = (b.x2 - b.x1) / (b.L || 1), w = b.wob;
+  const col = b.kind === 0 ? `hsl(${hue(b.k)},85%,${60 + b.glow * 20}%)` : b.kind === 1 ? `hsl(0,0%,${75 + b.glow * 25}%)` : `hsl(160,80%,${55 + b.glow * 20}%)`;
+  x.globalAlpha = a; x.lineCap = 'round';
+  if (b.glow > 0.02) { x.strokeStyle = col; x.lineWidth = (10 + b.glow * 16) * K; x.globalAlpha = a * b.glow * 0.35; x.beginPath(); x.moveTo(s1x, s1y); x.quadraticCurveTo((s1x + s2x) / 2 + nx * w * K, (s1y + s2y) / 2 + ny * w * K, s2x, s2y); x.stroke(); x.globalAlpha = a; }
+  x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 8 * K; x.beginPath(); x.moveTo(s1x + 2, s1y + 3); x.quadraticCurveTo((s1x + s2x) / 2 + nx * w * K + 2, (s1y + s2y) / 2 + ny * w * K + 3, s2x + 2, s2y + 3); x.stroke();
+  x.strokeStyle = col; x.lineWidth = (b.kind === 2 ? 5 : 7) * K; if (b.kind === 2) x.setLineDash([6 * K, 4 * K]); x.beginPath(); x.moveTo(s1x, s1y); x.quadraticCurveTo((s1x + s2x) / 2 + nx * w * K, (s1y + s2y) / 2 + ny * w * K, s2x, s2y); x.stroke(); x.setLineDash([]);
+  if (b.kind === 1) { x.fillStyle = '#14162b'; x.font = MONO(9 * K); x.textAlign = 'center'; x.fillText(['KICK', 'SNARE', 'HAT'][b.k], (s1x + s2x) / 2, (s1y + s2y) / 2 + 3 * K); }
+  if (preview && b.kind === 0) { x.fillStyle = col; x.font = MONO(14 * K); x.textAlign = 'center'; x.fillText(NAMES[NOTES[b.k] % 12] + (Math.floor(NOTES[b.k] / 12) - 1), (s1x + s2x) / 2, Math.min(s1y, s2y) - 14 * K); }
+  x.globalAlpha = 1;
+}
+function drawToolbar() {
+  const y0 = H - BAR_H, pad = 8 * U;
+  x.fillStyle = 'rgba(10,12,28,0.96)'; x.fillRect(0, y0, W, BAR_H); x.fillStyle = 'rgba(255,255,255,0.06)'; x.fillRect(0, y0, W, 1);
+  const rowH = PORT ? 54 * U : BAR_H - 16 * U;
+  if (PORT) {
+    const n = 5, bw = (W - pad * (n + 1)) / n; let bx = pad, by = y0 + pad;
+    [['draw', '✏️ ' + tr('draw')], ['drop', '⬇ ' + tr('drop')], ['erase', '⌫ ' + tr('erase')]].forEach(([id, l]) => { btn('tool:' + id, l, bx, by, bw, rowH, tool === id); bx += bw + pad; });
+    btn('play', playing ? '❚❚ ' + tr('pause') : '▶ ' + tr('play'), bx, by, bw * 2 + pad, rowH, true, playing ? '#ff8a8a' : '#7ee0a0');
+    by += rowH + pad; bx = pad; const m = 6, bw2 = (W - pad * (m + 1)) / m, h2 = BAR_H - rowH - pad * 3;
+    btn('kind', tr('kind' + kind), bx, by, bw2, h2, false); bx += bw2 + pad;
+    btn('inst', tr('inst' + inst), bx, by, bw2, h2, false); bx += bw2 + pad;
+    btn('tempo', `${tempo}\nBPM`, bx, by, bw2, h2, false); bx += bw2 + pad;
+    btn('undo', '↶', bx, by, bw2, h2, false); bx += bw2 + pad;
+    btn('random', '🎲', bx, by, bw2, h2, false); bx += bw2 + pad;
+    btn('slots', '💾', bx, by, bw2, h2, false);
+  } else {
+    const items = [['tool:draw', '✏️ ' + tr('draw'), tool === 'draw'], ['tool:drop', '⬇ ' + tr('drop'), tool === 'drop'], ['tool:erase', '⌫ ' + tr('erase'), tool === 'erase'], ['kind', tr('kind' + kind)], ['inst', tr('inst' + inst)], ['tempo', `${tempo} BPM`], ['undo', '↶'], ['random', '🎲'], ['slots', '💾']];
+    const n = items.length + 2, bw = (W - pad * (n + 1)) / n; let bx = pad;
+    items.forEach(([id, l, on]) => { btn(id, l, bx, y0 + pad, bw, rowH, !!on); bx += bw + pad; });
+    btn('play', playing ? '❚❚ ' + tr('pause') : '▶ ' + tr('play'), bx, y0 + pad, bw * 2 + pad, rowH, true, playing ? '#ff8a8a' : '#7ee0a0');
+  }
+}
+function drawHUD() {
+  // 左上：音符計數與循環
+  x.textAlign = 'left'; x.font = MONO(13 * U); x.fillStyle = 'rgba(238,240,255,0.75)'; x.fillText(`♪ ${save.total} ${tr('notes')}`, 12 * U, 24 * U);
+  // 節拍燈
+  for (let i = 0; i < 8; i++) { x.fillStyle = beat % 8 === i && playing ? '#ffe066' : 'rgba(255,255,255,0.12)'; x.fillRect(12 * U + i * 12 * U, 34 * U, 8 * U, 8 * U); }
+  // 提示
+  if (hintT < 9 && scene === 'edit') { const k = !drops.length || !bars.length ? 'hintStart' : tool === 'drop' ? 'hintDrop' : tool === 'erase' ? 'hintErase' : 'hintDraw'; x.globalAlpha = Math.min(1, (9 - hintT)); x.font = FONT(14 * U, 600); x.textAlign = 'center'; const tw = x.measureText(tr(k)).width + 24 * U; x.fillStyle = 'rgba(10,12,28,0.8)'; rr(W / 2 - tw / 2, H - BAR_H - 46 * U, tw, 32 * U, 16 * U); x.fill(); x.fillStyle = '#eef0ff'; x.fillText(tr(k), W / 2, H - BAR_H - 25 * U); x.globalAlpha = 1; }
+  if (toastMsg) { toastMsg.t += 1 / 60; const a = Math.min(1, (2 - toastMsg.t) * 2); if (a <= 0) toastMsg = null; else { x.globalAlpha = a; x.font = FONT(15 * U); x.textAlign = 'center'; const tw = x.measureText(toastMsg.s).width + 30 * U; x.fillStyle = '#ffe066'; rr(W / 2 - tw / 2, 60 * U, tw, 36 * U, 18 * U); x.fill(); x.fillStyle = '#14162b'; x.fillText(toastMsg.s, W / 2, 84 * U); x.globalAlpha = 1; } }
+}
+let hintT = 0;
+function drawSlots() {
+  x.fillStyle = 'rgba(8,9,22,0.92)'; x.fillRect(0, 0, W, H);
+  x.textAlign = 'center'; x.fillStyle = '#ffe066'; x.font = MONO(22 * U); x.fillText(tr('slots'), W / 2, H * 0.2);
+  x.fillStyle = 'rgba(238,240,255,0.7)'; x.font = FONT(14 * U, 600); x.fillText(tr('slotHint'), W / 2, H * 0.2 + 30 * U);
+  const bw = Math.min(300 * U, W - 40), bh = 70 * U;
+  for (let i = 0; i < 3; i++) { const s = save.slots[i], by = H * 0.3 + i * (bh + 14 * U); btn('slot:' + i, s ? `${i + 1}  ·  ${s.b.length} ✏️  ${s.d.length} ⬇` : `${i + 1}  ·  ${tr('empty')}`, W / 2 - bw / 2, by, bw, bh, !!s, '#8fb6ff', { hold: true }); }
+  const yb = H * 0.3 + 3 * (bh + 14 * U) + 10 * U; btn('clear', '🗑 ' + tr('clear'), W / 2 - 150 * U, yb, 140 * U, 46 * U, false); btn('slotsClose', tr('back'), W / 2 + 10 * U, yb, 140 * U, 46 * U, false);
+}
+function drawTitle() {
+  // 背景自動演奏一首隨機歌
+  drawWorld();
+  x.fillStyle = 'rgba(10,12,30,0.55)'; x.fillRect(0, 0, W, H);
+  x.textAlign = 'center'; const ty = H * 0.3;
+  x.font = MONO(Math.min(38 * U, W / 12)); x.fillStyle = '#14162b'; x.fillText(tr('title'), W / 2 + 3, ty + 3);
+  const gr = x.createLinearGradient(W / 2 - 160 * U, 0, W / 2 + 160 * U, 0); for (let i = 0; i <= 6; i++) gr.addColorStop(i / 6, `hsl(${i * 50 + time * 40},90%,70%)`); x.fillStyle = gr; x.fillText(tr('title'), W / 2, ty);
+  x.font = FONT(16 * U, 600); x.fillStyle = '#eef0ff'; x.fillText(tr('sub'), W / 2, ty + 34 * U);
+  const bw = Math.min(260 * U, W - 60);
+  btn('start', tr('start'), W / 2 - bw / 2, H * 0.58, bw, 56 * U, true);
+  btn('randomStart', '🎲 ' + tr('random'), W / 2 - bw / 2, H * 0.58 + 70 * U, bw, 48 * U, false);
+}
+function render() {
+  x.setTransform(DPR, 0, 0, DPR, 0, 0); x.fillStyle = '#0a0c1c'; x.fillRect(0, 0, W, H); btns = [];
+  if (window.__cover) { drawWorld(); x.textAlign = 'left'; x.font = MONO(40); x.fillStyle = '#14162b'; x.fillText(tr('title'), 26, H - 26); const gr = x.createLinearGradient(20, 0, 460, 0); for (let i = 0; i <= 6; i++) gr.addColorStop(i / 6, `hsl(${i * 50},90%,70%)`); x.fillStyle = gr; x.fillText(tr('title'), 22, H - 30); return; }
+  if (scene === 'title') { drawTitle(); return; }
+  drawWorld(); drawToolbar(); drawHUD(); if (slotsOpen) drawSlots();
+}
+
+/* =========================================================================
+   輸入
+   ========================================================================= */
+const ptr = new Map();
+function hitBtn(px, py) { for (let i = btns.length - 1; i >= 0; i--) { const b = btns[i]; if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return b; } return null; }
+function nearest(wx, wy, rad) {
+  let best = null, bd = rad;
+  for (const d of drops) { const dd = Math.hypot(d.x - wx, d.y - wy); if (dd < bd) { bd = dd; best = { t: 'd', o: d }; } }
+  for (const b of bars) { const dx = b.x2 - b.x1, dy = b.y2 - b.y1, t = Math.max(0, Math.min(1, ((wx - b.x1) * dx + (wy - b.y1) * dy) / (b.L * b.L))); const dd = Math.hypot(wx - (b.x1 + dx * t), wy - (b.y1 + dy * t)); if (dd < bd) { bd = dd; best = { t: 'b', o: b }; } }
+  return best;
+}
+function act(id) {
+  audio();
+  if (id === 'start') { scene = 'edit'; hintT = 0; if (!bars.length && !drops.length) demoStart(); return; }
+  if (id === 'randomStart') { scene = 'edit'; randomSong(); return; }
+  if (id.startsWith('tool:')) { tool = id.slice(5); hintT = 0; return; }
+  if (id === 'play') { playing = !playing; if (playing) { beat = 0; beatT = 0; balls = []; } persist(); return; }
+  if (id === 'kind') { kind = (kind + 1) % 3; tool = 'draw'; return; }
+  if (id === 'inst') { inst = (inst + 1) % 4; voice(NOTES[7], 0.7, 0); persist(); return; }
+  if (id === 'tempo') { const opts = [72, 88, 104, 120, 140]; tempo = opts[(opts.indexOf(tempo) + 1) % opts.length] || 104; persist(); return; }
+  if (id === 'undo') { undo(); return; }
+  if (id === 'random') { randomSong(); return; }
+  if (id === 'slots') { slotsOpen = true; return; }
+  if (id === 'slotsClose') { slotsOpen = false; return; }
+  if (id === 'clear') { pushHist(); bars = []; drops = []; balls = []; slotsOpen = false; persist(); return; }
+}
+function slotTap(i, long) {
+  if (long || !save.slots[i]) { save.slots[i] = layoutData(); toast('saved', { n: i + 1 }); unlock('saved'); MicroGame.save(save); }
+  else { pushHist(); loadLayout(save.slots[i]); toast('loaded', { n: i + 1 }); slotsOpen = false; playing = true; }
+}
+function demoStart() { drops = [{ x: 200, y: 40, every: 2, flash: 0 }]; }
+cv.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); audio(); const px = e.clientX, py = e.clientY; const b = hitBtn(px, py);
+  if (b) { ptr.set(e.pointerId, { btn: b, t0: performance.now() }); return; }
+  if (scene !== 'edit' || slotsOpen || py > H - BAR_H) return;
+  const [wx, wy] = toW(px, py); if (wx < 0 || wx > WW) return;
+  if (tool === 'draw') { drawing = { x1: wx, y1: wy }; ptr.set(e.pointerId, { draw: 1 }); }
+  else if (tool === 'drop') { const n = nearest(wx, wy, 20); if (n && n.t === 'd') { pushHist(); n.o.every = { 1: 2, 2: 4, 4: 8, 8: 1 }[n.o.every]; } else { pushHist(); drops.push({ x: wx, y: wy, every: 2, flash: 1 }); if (drops.length >= 3) unlock('band'); } persist(); }
+  else if (tool === 'erase') { pushHist(); eraseAt(wx, wy); ptr.set(e.pointerId, { erase: 1 }); }
+});
+function eraseAt(wx, wy) { const n = nearest(wx, wy, 16); if (!n) return; if (n.t === 'd') drops = drops.filter((d) => d !== n.o); else bars = bars.filter((b) => b !== n.o); for (let i = 0; i < 8; i++) parts.push({ x: wx, y: wy, vx: (Math.random() - 0.5) * 200, vy: -Math.random() * 200, t: 0, h: 0 }); }
+cv.addEventListener('pointermove', (e) => {
+  const p = ptr.get(e.pointerId); if (!p) return; const [wx, wy] = toW(e.clientX, e.clientY);
+  if (p.draw && drawing) { let dx = wx - drawing.x1, dy = wy - drawing.y1, L = Math.hypot(dx, dy); if (L > LMAX) { dx *= LMAX / L; dy *= LMAX / L; } drawing.x2 = drawing.x1 + dx; drawing.y2 = drawing.y1 + dy;
+    // 預覽音：跨越不同音時輕輕彈一下
+    const k = noteOfLen(Math.hypot(dx, dy)); if (kind === 0 && Math.hypot(dx, dy) >= LMIN && k !== drawing.lk) { drawing.lk = k; voice(NOTES[k], 0.25, 0); } }
+  if (p.erase) eraseAt(wx, wy);
+});
+function release(e) {
+  const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId);
+  if (p.btn) { const b = hitBtn(e.clientX, e.clientY); if (b && b.id === p.btn.id) { if (b.id.startsWith('slot:')) slotTap(+b.id.slice(5), performance.now() - p.t0 > 500); else act(b.id); } }
+  if (p.draw && drawing) { if (drawing.x2 !== undefined && Math.hypot(drawing.x2 - drawing.x1, drawing.y2 - drawing.y1) >= LMIN) { pushHist(); bars.push(mkBar(drawing.x1, drawing.y1, drawing.x2, drawing.y2, kind)); if (bars.length >= 12) unlock('architect'); persist(); } drawing = null; }
+  if (p.erase) persist();
+}
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
+addEventListener('keydown', (e) => {
+  if (scene === 'title' && (e.code === 'Space' || e.code === 'Enter')) { act('start'); return; }
+  if (e.code === 'Space') { act('play'); e.preventDefault(); } if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) undo();
+  if (e.code === 'Digit1') tool = 'draw'; if (e.code === 'Digit2') tool = 'drop'; if (e.code === 'Digit3') tool = 'erase'; if (e.code === 'KeyR') randomSong();
+});
+
+/* ---------- 主迴圈 ---------- */
+let lastT = performance.now();
+function tick(dt) {
+  time += dt; hintT += dt;
+  if (scene === 'title' && !playing && !bars.length) { randomSongQuiet(); }
+  step(dt);
+  for (const b of bars) { b.glow = Math.max(0, b.glow - dt * 3); b.wv += -b.wob * 300 * dt - b.wv * 8 * dt; b.wob += b.wv * dt; }
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; } parts = parts.filter((p) => p.t < 0.5);
+  for (const p of pops) p.t += dt; pops = pops.filter((p) => p.t < 0.7);
+  scoreWin += dt; if (scoreWin >= 10) { scoreWin = 0; if (scene === 'edit' && playNotes > 0) { MicroGame.score(playNotes); if (playNotes >= 60) unlock('jam'); } playNotes = 0; }
+  persistT += dt; if (persistT > 15 && scene === 'edit') { persistT = 0; MicroGame.save(save); }
+}
+function randomSongQuiet() { randomSong(true); }
+function frame(now) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (!window.__pause) { tick(dt); render(); } requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+window.__bc = { get playing() { return playing; }, get bars() { return bars; }, get drops() { return drops; }, get balls() { return balls; }, randomSong, act, tick, render, get scene() { return scene; }, set scene(v) { scene = v; }, get save() { return save; }, loadLayout, layoutData };
+</script>
+</body>
+</html>

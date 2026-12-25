@@ -1,0 +1,30 @@
+{
+  "id": "2026-12-25-bounce-composer",
+  "title": { "en": "Bounce Composer", "zh": "彈跳作曲機" },
+  "description": {
+    "en": "A music toy where physics plays the notes. Draw lines, and the longer a line is, the lower it sounds. Place droppers that release balls on the beat, and every bounce plays a note. Because the balls always fall the same way, your layout loops into a song. Add drums and springs, switch between marimba, bell, pluck and chip sounds, or hit the dice for a random tune.",
+    "zh": "用物理演奏音符的音樂玩具。畫一條線，線越長音越低；放下滴球器，它會跟著拍子掉球，每一次彈跳都會發出聲音。因為球每次都用同樣的方式落下，你的佈局會一直循環成一首歌。還可以加鼓和彈簧，切換木琴、鐘琴、撥弦和晶片音色，或按骰子隨機生成一首。"
+  },
+  "date": "2026-12-25",
+  "tags": ["rhythm", "physics", "simulation", "casual", "tool", "music"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "controls": { "en": "Drag to draw lines, tap to place droppers, tap a dropper to change its rhythm. Keyboard: Space play/pause, 1/2/3 tools, R random, Ctrl+Z undo", "zh": "拖曳畫線、點一下放滴球器、點滴球器換節奏。鍵盤：空白鍵播放／暫停、1/2/3 切換工具、R 隨機、Ctrl+Z 復原" },
+  "orientation": "portrait",
+  "scoreLabel": { "en": "Most notes in 10 seconds", "zh": "10 秒內最多音符" },
+  "scoreUnit": { "en": "notes", "zh": "音" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "first", "name": { "en": "First Note", "zh": "第一個音" }, "desc": { "en": "Make a ball hit a line", "zh": "讓球打到一條線" }, "icon": "🎵" },
+    { "id": "rainbow", "name": { "en": "Rainbow", "zh": "彩虹" }, "desc": { "en": "Play 8 different notes within 4 seconds", "zh": "4 秒內彈出 8 個不同的音" }, "icon": "🌈" },
+    { "id": "band", "name": { "en": "Full Band", "zh": "樂團成軍" }, "desc": { "en": "Use 3 droppers at once", "zh": "同時放 3 個滴球器" }, "icon": "🥁" },
+    { "id": "architect", "name": { "en": "Architect", "zh": "建築師" }, "desc": { "en": "Build a layout with 12 lines", "zh": "做出 12 條線的佈局" }, "icon": "📐" },
+    { "id": "jam", "name": { "en": "Jam Session", "zh": "即興演奏" }, "desc": { "en": "Play 60 notes in 10 seconds", "zh": "10 秒內彈出 60 個音" }, "icon": "🔥" },
+    { "id": "saved", "name": { "en": "Keep It", "zh": "收藏" }, "desc": { "en": "Save a song to a slot", "zh": "把一首歌存進存檔格" }, "icon": "💾" },
+    { "id": "random", "name": { "en": "Surprise Me", "zh": "給我驚喜" }, "desc": { "en": "Generate a random song", "zh": "隨機生成一首歌" }, "icon": "🎲" },
+    { "id": "k1", "name": { "en": "Thousand Notes", "zh": "千音" }, "desc": { "en": "Play 1,000 notes in total", "zh": "累計彈出 1,000 個音" }, "icon": "🏆" }
+  ],
+  "video": "",
+  "sdk": 1
+}

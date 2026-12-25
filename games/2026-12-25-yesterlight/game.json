@@ -1,0 +1,158 @@
+{
+  "id": "2026-12-25-yesterlight",
+  "title": {
+    "en": "Yesterlight",
+    "zh": "昔燈"
+  },
+  "description": {
+    "en": "A drowned mountain town, sixty years after the flood. You are a small lamplighter in a wide straw hat, and wherever your lantern shines, it is still yesterday: broken bridges stand, thorns turn back into flowers, and the lost remember who they were. Explore eight connected areas in this hand-painted action adventure. Fight with a bamboo pole, parry on the flash of a blade, find charms and new moves, fly along a red thread, and face the Drowned Ox and the Paper General, who never heard that the show was over.",
+    "zh": "大水過後六十年，一座被霧淹沒的山城。你是戴著大斗笠的小小點燈人，燈籠照到的地方還是從前：斷橋接回來，荊棘變回花，忘了自己是誰的人也會想起名字。這是一款手繪風橫向動作冒險，共有八個相連的區域。用竹竿戰鬥，看準刀光拚刀，收集護符和新招式，順著紅線飛行，面對沉牛，以及沒有人告訴他戲已經散場的紙將軍。"
+  },
+  "date": "2026-12-25",
+  "tags": [
+    "action",
+    "adventure",
+    "platformer",
+    "metroidvania",
+    "story",
+    "boss"
+  ],
+  "author": {
+    "name": "HSU"
+  },
+  "entry": "index.html",
+  "cover": "cover.webp",
+  "controls": {
+    "en": "Move: arrows or WASD. Jump: Z or Space. Strike: X or J, also up and down; hold to charge once learned. Lantern: C or K to throw, again to recall. Dash: Shift or L. Up to talk and rest, Esc for map and charms. Gamepad works. On a phone: fixed pad on the left, buttons on the right.",
+    "zh": "移動：方向鍵或 WASD。跳躍：Z 或空白鍵。攻擊：X 或 J，往上往下也能打，學會後可按住蓄力。燈籠：C 或 K 擲出，再按收回。衝刺：Shift 或 L。按上交談與歇腳，Esc 看地圖和護符。支援手把。手機：左側固定十字鍵，右側按鈕。"
+  },
+  "orientation": "landscape",
+  "scoreLabel": {
+    "en": "Score",
+    "zh": "分數"
+  },
+  "scoreOrder": "desc",
+  "achievements": [
+    {
+      "id": "memory",
+      "name": {
+        "en": "Something Kept",
+        "zh": "還留著的東西"
+      },
+      "desc": {
+        "en": "Find a memory",
+        "zh": "找到一段記憶"
+      },
+      "icon": "🌸"
+    },
+    {
+      "id": "freed1",
+      "name": {
+        "en": "Say My Name",
+        "zh": "想起名字"
+      },
+      "desc": {
+        "en": "Help one of the Forgotten remember",
+        "zh": "幫助一個忘了自己的人"
+      },
+      "icon": "🏮"
+    },
+    {
+      "id": "dash",
+      "name": {
+        "en": "Faster Than Water",
+        "zh": "跑贏大水"
+      },
+      "desc": {
+        "en": "Find the Wind Sandals",
+        "zh": "找到追風草鞋"
+      },
+      "icon": "🍃"
+    },
+    {
+      "id": "string",
+      "name": {
+        "en": "Two Ends of a Thread",
+        "zh": "紅線兩端"
+      },
+      "desc": {
+        "en": "Find the Red Thread",
+        "zh": "找到紅線"
+      },
+      "icon": "🧵"
+    },
+    {
+      "id": "ox",
+      "name": {
+        "en": "The Way Home",
+        "zh": "回家的路"
+      },
+      "desc": {
+        "en": "Calm the Drowned Ox",
+        "zh": "讓沉牛回家"
+      },
+      "icon": "🐃"
+    },
+    {
+      "id": "charge",
+      "name": {
+        "en": "Ember Sweep",
+        "zh": "火穗"
+      },
+      "desc": {
+        "en": "Learn the charged strike",
+        "zh": "學會蓄力斬"
+      },
+      "icon": "🔥"
+    },
+    {
+      "id": "general",
+      "name": {
+        "en": "Curtain Call",
+        "zh": "散戲"
+      },
+      "desc": {
+        "en": "Tell the Paper General the show is over",
+        "zh": "讓紙將軍下台"
+      },
+      "icon": "🎭"
+    },
+    {
+      "id": "freed5",
+      "name": {
+        "en": "Everyone Home",
+        "zh": "都回家了"
+      },
+      "desc": {
+        "en": "Help all five of the Forgotten",
+        "zh": "幫助全部五個忘了自己的人"
+      },
+      "icon": "🌙"
+    },
+    {
+      "id": "allmem",
+      "name": {
+        "en": "The Return Half",
+        "zh": "回程的那半張票"
+      },
+      "desc": {
+        "en": "Find all six memories",
+        "zh": "找齊六段記憶"
+      },
+      "icon": "🎫"
+    },
+    {
+      "id": "charms",
+      "name": {
+        "en": "Well Protected",
+        "zh": "平安"
+      },
+      "desc": {
+        "en": "Find all five charms",
+        "zh": "找齊五枚護符"
+      },
+      "icon": "🧧"
+    }
+  ],
+  "sdk": 1
+}
