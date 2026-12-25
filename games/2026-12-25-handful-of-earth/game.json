@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-25-handful-of-earth",
+  "title": { "en": "A Handful of Earth", "zh": "一捧大地" },
+  "description": {
+    "en": "A small living world in your hands, with no goals you must meet and no way to lose. Raise mountains, carve valleys, place springs, pour lava, call rain, scatter seeds or drop a meteor. Water runs downhill and cuts its own rivers, mountains catch the clouds, lava turns to new land in the sea, and forests, animals and villages move in wherever the conditions suit them. Change the temperature, the sea level or the hour of the day, fly over what you made like a bird, and fill a journal of 45 things that can happen here.",
+    "zh": "一個捧在手心、會自己運作的小世界，沒有非完成不可的目標，也不會輸。你可以堆山、挖谷、放泉水、倒岩漿、降雨、播種，或丟一顆隕石。水會往低處流，自己切出河道；高山會攔住雲；岩漿流進海裡變成新的土地；森林、動物和村落會在條件合適的地方自己出現。調整氣溫、海平面和時刻，像鳥一樣飛過自己捏出來的世界，再把 45 種可能發生的事收進圖鑑。"
+  },
+  "date": "2026-12-25",
+  "tags": ["simulation", "casual", "physics", "sandbox", "3d", "relaxing"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.webp",
+  "controls": {
+    "en": "Pick a tool, then press and drag on the world. Two fingers turn, move and zoom. Mouse: left button uses the tool, right-drag turns, wheel zooms. Keyboard: WASD to move, Q and E to turn, Z to undo, F to fly.",
+    "zh": "選一個工具，在世界上按住拖曳。兩指旋轉、移動和縮放。滑鼠：左鍵使用工具，右鍵拖曳旋轉，滾輪縮放。鍵盤：WASD 移動，Q、E 旋轉，Z 復原，F 飛行。"
+  },
+  "orientation": "landscape",
+  "scoreLabel": { "en": "Journal entries", "zh": "圖鑑收集" },
+  "scoreUnit": { "en": "of 45", "zh": "／45" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "first", "name": { "en": "Something Stirs", "zh": "有動靜了" }, "desc": { "en": "Make your first journal entry", "zh": "寫下第一則圖鑑" }, "icon": "🌱" },
+    { "id": "newland", "name": { "en": "New Land", "zh": "新生地" }, "desc": { "en": "Build land out of lava and sea", "zh": "用岩漿和海水造出陸地" }, "icon": "🌋" },
+    { "id": "whale", "name": { "en": "Deep Enough", "zh": "夠深了" }, "desc": { "en": "Have a whale move in", "zh": "讓鯨魚住進來" }, "icon": "🐋" },
+    { "id": "regrowth", "name": { "en": "After the Fire", "zh": "野火之後" }, "desc": { "en": "See grass return over ash", "zh": "看見草從灰燼裡長回來" }, "icon": "🌿" },
+    { "id": "lantern", "name": { "en": "Lantern Night", "zh": "天燈之夜" }, "desc": { "en": "Watch a big village release its lanterns", "zh": "看大村子放天燈" }, "icon": "🏮" },
+    { "id": "d15", "name": { "en": "Field Notes", "zh": "田野筆記" }, "desc": { "en": "Record 15 journal entries", "zh": "收集 15 則圖鑑" }, "icon": "📓" },
+    { "id": "d30", "name": { "en": "Naturalist", "zh": "博物學家" }, "desc": { "en": "Record 30 journal entries", "zh": "收集 30 則圖鑑" }, "icon": "🔎" },
+    { "id": "all", "name": { "en": "The Whole World", "zh": "整個世界" }, "desc": { "en": "Complete the journal", "zh": "完成整本圖鑑" }, "icon": "🌍" }
+  ],
+  "sdk": 1
+}
