@@ -1,0 +1,31 @@
+{
+  "id": "2026-12-25-sunchaser",
+  "title": { "en": "Sunchaser", "zh": "逐日" },
+  "description": {
+    "en": "The sun is going down and a storm is right behind you. Sail a winged boat across a living 3D ocean: dive down the face of a wave to gather speed, let go at the crest to take off, and land on the far slope to keep it all. Cross five seas, from golden shoals to a drowned city and an ice field under the aurora. Ride whales, thread sea serpents, ring sunken bells, and pick a gift at each lighthouse to shape your run. If the storm catches you, its huge waves are also your best way out.",
+    "zh": "太陽正在下沉，風暴就在你身後。駕著一艘有翅膀的小船，在會動的 3D 海面上衝浪：順著浪面俯衝累積速度，到浪頂放開就會起飛，再落在浪的背坡，把速度全部留住。穿越五片海域，從金色淺海、沉沒之城一路到極光下的冰海。騎上鯨魚的背、鑽過海蛇的身體、敲響水中的鐘，並在每座燈塔挑一件禮物，組出這一趟的能力。萬一被風暴追上，裡面的巨浪也是你逃出去的最好機會。"
+  },
+  "date": "2026-12-25",
+  "tags": ["action", "arcade", "3d", "physics", "roguelite", "endless"],
+  "author": { "name": "HSU" },
+  "entry": "index.html",
+  "cover": "cover.webp",
+  "controls": {
+    "en": "Slide on the left side to steer, hold the right side to dive, tap the sun button for a flare. Mouse: move to steer, hold to dive, right-click for a flare. Keyboard: ← → to steer, Space to dive, Shift for a flare.",
+    "zh": "左側滑動轉向，按住右側俯衝，點太陽按鈕施放日炎。滑鼠：移動轉向、按住俯衝、右鍵日炎。鍵盤：← → 轉向、空白鍵俯衝、Shift 日炎。"
+  },
+  "orientation": "landscape",
+  "scoreLabel": { "en": "Best voyage", "zh": "最佳航程分數" },
+  "scoreUnit": { "en": "pts", "zh": "分" },
+  "scoreOrder": "desc",
+  "achievements": [
+    { "id": "sea2", "name": { "en": "Past the Shoals", "zh": "駛出淺海" }, "desc": { "en": "Reach the second sea", "zh": "抵達第二片海域" }, "icon": "⛵" },
+    { "id": "whale", "name": { "en": "Whale Rider", "zh": "騎鯨人" }, "desc": { "en": "Take off from a whale's back", "zh": "從鯨魚背上起飛" }, "icon": "🐋" },
+    { "id": "flow", "name": { "en": "One with the Swell", "zh": "與浪合一" }, "desc": { "en": "Reach flow ×8", "zh": "節奏達到 ×8" }, "icon": "🌊" },
+    { "id": "air", "name": { "en": "Forgot the Sea", "zh": "忘了海面" }, "desc": { "en": "Stay in the air for 3 seconds", "zh": "一次滯空 3 秒" }, "icon": "🕊️" },
+    { "id": "sea4", "name": { "en": "Glass Sea", "zh": "琉璃冰海" }, "desc": { "en": "Reach the fourth sea", "zh": "抵達第四片海域" }, "icon": "🧊" },
+    { "id": "aurora", "name": { "en": "Aurora Rail", "zh": "極光之路" }, "desc": { "en": "Fly along an aurora ribbon", "zh": "沿著極光帶飛行" }, "icon": "🌌" },
+    { "id": "sun", "name": { "en": "Sunchaser", "zh": "逐日者" }, "desc": { "en": "Catch the sun", "zh": "追上太陽" }, "icon": "☀️" }
+  ],
+  "sdk": 1
+}
